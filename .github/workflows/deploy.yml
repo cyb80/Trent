@@ -125,6 +125,7 @@ jobs:
           cp -r css js pages-artifact/
           cp data/*.js data/*.json pages-artifact/data/
           cp -r "历史上的今天" pages-artifact/
+          cp -r "几种做多方式比较" pages-artifact/
 
       - name: 上传 Pages 产物
         id: upload
@@ -194,6 +195,7 @@ jobs:
           cp -r css js pages-artifact/
           cp data/*.js data/*.json pages-artifact/data/
           cp -r "历史上的今天" pages-artifact/
+          cp -r "几种做多方式比较" pages-artifact/
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@v3
