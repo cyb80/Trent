@@ -1,0 +1,94 @@
+{
+  "base_date": "2026-11-24",
+  "params": {
+    "S0": 5799.01,
+    "r": 1.5,
+    "fut_margin": 12.0,
+    "put_margin": 15.0,
+    "mult_im": 200,
+    "mult_mo": 100,
+    "price_min": 2000,
+    "price_max": 14500,
+    "level_step": 500,
+    "min_ratio": 40,
+    "max_ratio": 250
+  },
+  "expiries": [
+    {
+      "key": "2612",
+      "label": "2026-12-18",
+      "code": "IM2612 / MO2612",
+      "days": 24,
+      "T": 0.06575,
+      "F": 5730.2,
+      "K": 5700,
+      "iv": 37.6,
+      "call0": 235.2,
+      "put0": 206.2,
+      "basis_pct": -1.19,
+      "basis_ann": -16.6,
+      "crossovers": {
+        "fut_vs_put": 5936.6,
+        "fut_vs_call": 5495.5,
+        "call_vs_put": 5259.2
+      }
+    },
+    {
+      "key": "2701",
+      "label": "2027-01-15",
+      "code": "IM2701 / MO2701",
+      "days": 52,
+      "T": 0.14247,
+      "F": 5675.0,
+      "K": 5700,
+      "iv": 36.03,
+      "call0": 296.2,
+      "put0": 315.2,
+      "basis_pct": -2.14,
+      "basis_ann": -14.08,
+      "crossovers": {
+        "fut_vs_put": 5990.6,
+        "fut_vs_call": 5379.7,
+        "call_vs_put": 5089.8
+      }
+    },
+    {
+      "key": "2703",
+      "label": "2027-03-19",
+      "code": "IM2703 / MO2703",
+      "days": 115,
+      "T": 0.31507,
+      "F": 5572.0,
+      "K": 5600,
+      "iv": 33.39,
+      "call0": 401.6,
+      "put0": 417.8,
+      "basis_pct": -3.91,
+      "basis_ann": -11.9,
+      "crossovers": {
+        "fut_vs_put": 5990.6,
+        "fut_vs_call": 5171.8,
+        "call_vs_put": 4782.8
+      }
+    },
+    {
+      "key": "2706",
+      "label": "2027-06-18",
+      "code": "IM2706 / MO2706",
+      "days": 206,
+      "T": 0.56438,
+      "F": 5404.4,
+      "K": 5400,
+      "iv": 31.19,
+      "call0": 519.6,
+      "put0": 497.0,
+      "basis_pct": -6.8,
+      "basis_ann": -11.74,
+      "crossovers": {
+        "fut_vs_put": 5902.9,
+        "fut_vs_call": 4886.3,
+        "call_vs_put": 4386.4
+      }
+    }
+  ]
+}

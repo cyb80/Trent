@@ -1,0 +1,906 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>几种做多方式比较 - 量化择时</title>
+<link rel="stylesheet" href="style.css">
+<script src="echarts.min.js"></script>
+<style>
+  main.container { max-width: 1240px; }
+  .note-box {
+    background: #fff8e1; border: 1px solid #ffe082; color: #6d4c00;
+    border-radius: 10px; padding: 12px 16px; font-size: 0.84rem; line-height: 1.75;
+    margin: 16px 0 6px;
+  }
+  .note-box b { color: #4e342e; }
+  .stat-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    gap: 14px; margin: 18px 0 26px;
+  }
+  .stat {
+    background: #fff; border-radius: 12px; padding: 15px 17px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06); border-left: 3px solid #3949ab;
+  }
+  .stat .k { font-size: 0.76rem; color: #888; }
+  .stat .v { font-size: 1.38rem; font-weight: 700; color: #1a237e; margin-top: 2px; letter-spacing: -0.02em; }
+  .stat .s { font-size: 0.72rem; color: #aaa; margin-top: 2px; }
+  .method-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 16px; margin-bottom: 8px;
+  }
+  .method-card {
+    background: #fff; border-radius: 12px; padding: 18px 20px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06); border-top: 3px solid #3949ab;
+    display: flex; flex-direction: column;
+  }
+  .method-card.m1 { border-top-color: #ef6c00; }
+  .method-card.m2 { border-top-color: #00897b; }
+  .method-card h3 { font-size: 1.02rem; color: #1a237e; margin-bottom: 2px; }
+  .method-card .struct { font-size: 0.76rem; color: #999; margin-bottom: 10px; }
+  .method-card h4 {
+    font-size: 0.78rem; color: #555; margin: 10px 0 4px; font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+  .method-card ul { margin: 0 0 2px 18px; padding: 0; }
+  .method-card li { font-size: 0.82rem; color: #555; line-height: 1.65; margin: 2px 0; }
+  .method-card .fit {
+    margin-top: auto; padding-top: 10px; font-size: 0.78rem; color: #666;
+    border-top: 1px dashed #e8edf5;
+  }
+  .method-card .fit b { color: #1a237e; }
+  .pos-txt { color: #c62828; }
+  .neg-txt { color: #2e7d32; }
+  .cmp-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  .cmp-table th, .cmp-table td {
+    padding: 7px 10px; border-bottom: 1px solid #eef1f6; text-align: center; white-space: nowrap;
+  }
+  .cmp-table thead th {
+    background: #f5f7fc; position: sticky; top: 0; z-index: 2;
+    font-weight: 600; color: #555; font-size: 0.8rem;
+  }
+  .cmp-table tbody tr:hover { background: #fafbff; }
+  .cmp-table td.l, .cmp-table th.l { text-align: left; }
+  .cmp-table td.num { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .cmp-table td.pos { color: #c62828; background: rgba(198,40,40,0.05); }
+  .cmp-table td.neg { color: #2e7d32; background: rgba(46,125,50,0.05); }
+  .cmp-table td.wiped { color: #b71c1c; background: rgba(183,28,28,0.12); }
+  .tag-wipe {
+    display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 3px;
+    background: #b71c1c; color: #fff; font-size: 9px; font-weight: 700; vertical-align: 1px;
+  }
+  .lev-tabs { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 2px 0 12px; }
+  .lev-tabs .lab { font-size: 0.8rem; color: #888; margin-right: 2px; }
+  .lev-tabs button {
+    padding: 5px 14px; border: 1px solid #d5dceb; border-radius: 16px;
+    background: #fff; color: #455a64; font-size: 0.82rem; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .lev-tabs button:hover { border-color: #3949ab; color: #3949ab; }
+  .lev-tabs button.active { background: #3949ab; border-color: #3949ab; color: #fff; font-weight: 600; }
+  .matrix-wrap { max-height: 560px; overflow: auto; border-radius: 8px; }
+  .method-dot {
+    display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+    margin-right: 6px; vertical-align: 1px;
+  }
+  .concl-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 14px; margin: 8px 0 4px;
+  }
+  .concl {
+    background: #fff; border-radius: 10px; padding: 15px 18px;
+    border-left: 3px solid #90a4ae; box-shadow: 0 1px 6px rgba(0,0,0,0.04);
+  }
+  .concl.a { border-left-color: #00897b; }
+  .concl.b { border-left-color: #3949ab; }
+  .concl.c { border-left-color: #ef6c00; }
+  .concl h4 { font-size: 0.9rem; color: #1a237e; margin-bottom: 4px; }
+  .concl p { font-size: 0.82rem; color: #555; line-height: 1.75; margin: 0; }
+  .concl p b { color: #1a237e; }
+  .limit-list { margin: 6px 0 0 20px; }
+  .limit-list li { font-size: 0.84rem; color: #555; line-height: 1.75; }
+  .chart-container { height: 430px; }
+  .combo-note { font-size: 0.84rem; color: #555; line-height: 1.8; margin: 4px 0 10px; }
+  .combo-lev-hint {
+    font-size: 0.8rem; color: #1a237e; background: #eef2ff; border-radius: 6px;
+    padding: 7px 12px; margin: -2px 0 12px; line-height: 1.65;
+  }
+  .combo-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px; margin: 12px 0 16px;
+  }
+  .combo-card {
+    background: #fff; border: 1px solid #e8edf5; border-radius: 10px; padding: 12px 14px;
+  }
+  .combo-card h4 { font-size: 0.86rem; color: #1a237e; margin-bottom: 3px; }
+  .combo-card .st { font-size: 0.74rem; color: #888; line-height: 1.6; min-height: 32px; }
+  .combo-card .kv {
+    display: flex; justify-content: space-between; font-size: 0.76rem;
+    color: #555; margin-top: 4px;
+  }
+  .combo-card .kv b { color: #1a237e; font-variant-numeric: tabular-nums; }
+  .combo-card .bad { color: #b71c1c; }
+  .bt-note { font-size: 0.82rem; color: #555; line-height: 1.85; margin: 4px 0 10px; }
+  .bt-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 6px 0 12px; }
+  .bt-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; color: #555; }
+  .bt-legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; }
+  .bt-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 14px; margin: 12px 0 18px;
+  }
+  .bt-card { background: #fff; border: 1px solid #e8edf5; border-radius: 10px; padding: 10px 12px 4px; }
+  .bt-card h4 { font-size: 0.84rem; color: #1a237e; margin: 0 0 2px; }
+  .bt-chart { height: 280px; }
+  .bt-sub { font-size: 0.9rem; color: #1a237e; margin: 20px 0 6px; }
+  .bt-bench { font-size: 0.78rem; color: #666; margin: 0 0 8px; }
+  .bt-cell { display: flex; flex-direction: column; line-height: 1.35; }
+  .bt-cell span { font-size: 0.66rem; color: #999; }
+  .src-line { font-size: 0.76rem; color: #9aa3b2; margin-top: 10px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1><a href="../index.html">量化择时</a></h1>
+    <nav>
+      <a href="../index.html">首页</a>
+      <a href="../stock_bond.html">股债性价比</a>
+      <a href="../graham.html">格雷厄姆指数</a>
+      <a href="../rsrs.html">RSRS择时</a>
+      <a href="../earn_discount.html">吃贴水</a>
+      <a href="../v6_basis.html">基差轮动</a>
+      <a href="../etf_nt.html">国家队ETF</a>
+      <a href="../历史上的今天/analog.html">历史上的今天</a>
+      <a href="index.html" class="active">做多方式比较</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-title">
+    <h2>几种做多方式比较：股指期货 / 买入认购 / 卖出认沽</h2>
+    <p>假设判断中证1000处于相对低位，持有至所选到期日；在26种到期点位与5档名义杠杆下，比较三种做多方式的收益、盈亏平衡与爆仓风险</p>
+  </div>
+
+  <div class="note-box">
+    <b>统一口径：</b>杠杆率 = 名义敞口 ÷ 自有资金（0.5倍 = 半仓名义，1倍 = 名义与本金等额，3倍 = 三倍名义）。
+    单策略表中 2× 指<b>该方式</b>的名义敞口为本金2倍；组合表中 2× 指<b>期货、期权各自2倍</b>，合计总名义为4倍本金（详见组合板块说明）。
+    收益率为「期末权益 / 期初本金 − 1」，已计入未占用资金按 1.5% 年化计息；亏损超过本金按 −100% 计（爆仓）。
+    到期日可选当前实际在挂的 4 个 IM/MO 到期月：<b>2026-12-18 / 2027-01-15 / 2027-03-19 / 2027-06-18</b>；
+    期权取各月最接近期货结算价的 100 点整数倍行权价。数据基准日 <b>2026-11-24</b>。
+  </div>
+
+  <div class="stat-grid" id="statGrid"></div>
+
+  <section class="chart-card">
+    <h3>三种方式的核心特征</h3>
+    <div class="method-grid">
+      <div class="method-card m0">
+        <h3>买入股指期货（IM）</h3>
+        <div class="struct">缴保证金、逐日盯市，线性做多</div>
+        <h4>优势</h4>
+        <ul>
+          <li>资金效率最高：保证金约12%，0.5~3倍名义仅占用本金6%~36%</li>
+          <li><b>吃贴水</b>：各到期月年化贴水 <b id="card-fut-basis">—</b>，入场价低于现指</li>
+          <li>成本低、流动性最好（IM为主力合约），无时间价值损耗</li>
+        </ul>
+        <h4>劣势</h4>
+        <ul>
+          <li>线性亏损、无凸性，跌多少亏多少×杠杆</li>
+          <li>逐日盯市，极端下跌可能被强平（3倍杠杆爆仓线约 <b id="card-fut-zero">—</b> 点）</li>
+          <li>到期需换月，远月贴水可能扩大或收敛</li>
+        </ul>
+        <div class="fit"><b>适合：</b>确信到期前上涨、能承受回撤、已有期货账户</div>
+      </div>
+
+      <div class="method-card m1">
+        <h3>买入认购期权（MO）</h3>
+        <div class="struct">支付权利金，行权价取各月平值，持有到期</div>
+        <h4>优势</h4>
+        <ul>
+          <li>风险锁定：最大亏损=权利金，0.5~3倍名义下约亏本金 <b id="card-call-ml">—</b></li>
+          <li>凸性收益：大涨时加速；不缴保证金、不会被强平</li>
+          <li>小资金表达大弹性：名义/权利金约 11~25 倍“资金杠杆”</li>
+        </ul>
+        <h4>劣势</h4>
+        <ul>
+          <li>时间价值损耗，距离到期越近 theta 衰减越快</li>
+          <li>各月ATM IV 31.2%~37.6%，近月处于2022年以来高位，权利金偏贵</li>
+          <li>盈亏平衡约 <b id="card-call-be">—</b>，需上涨约2.4%~3.7%才回本；MO流动性弱于IM</li>
+        </ul>
+        <div class="fit"><b>适合：</b>怕大跌、想博大涨弹性、愿意用轻仓买保险</div>
+      </div>
+
+      <div class="method-card m2">
+        <h3>卖出认沽期权（MO）</h3>
+        <div class="struct">收取权利金、缴保证金，行权价取各月平值</div>
+        <h4>优势</h4>
+        <ul>
+          <li>稳定收租：到期收权利金约 206~520 点（名义的3.6%~9.0%），高IV时卖方占优</li>
+          <li>安全垫厚：盈亏平衡约 <b id="card-put-be">—</b>（3倍口径），较现指低约5%~16%</li>
+          <li>震荡/温和上涨都能赚；本质是“打折接货”，适合本就计划低位加仓</li>
+        </ul>
+        <h4>劣势</h4>
+        <ul>
+          <li>收益封顶（权利金），下跌风险线性放大</li>
+          <li>需保证金（3倍杠杆占用本金45%），可能强平（3倍爆仓线约 <b id="card-put-zero">—</b>）</li>
+          <li>尾部风险：极端下跌的亏损远超收到的权利金</li>
+        </ul>
+        <div class="fit"><b>适合：</b>判断不会大跌、愿意在低位接货、能留足保证金</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chart-card" style="margin-top:18px;">
+    <h3>不同到期时点位的收益率矩阵</h3>
+    <div class="lev-tabs" id="expTabs"><span class="lab">到期日：</span></div>
+    <div class="lev-tabs" id="levTabs"><span class="lab">名义杠杆：</span></div>
+    <div class="matrix-wrap">
+      <table class="cmp-table" id="matrixTable"></table>
+    </div>
+    <div class="src-line">
+      注：表中为持有到所选到期日、按结算价一次性结算的收益率；“爆仓”表示亏损超过本金，按 −100% 计（实际会被盘中强平，亏损可能小于理论值）。
+      现指 5799 点位于 5500 与 6000 两档之间；到期时点位区间 2000~14500，共 26 档。
+    </div>
+    <div id="retChart" class="chart-container" style="margin-top:18px;"></div>
+  </section>
+
+  <section class="chart-card" style="margin-top:18px;">
+    <h3>所选到期日下各杠杆的盈亏平衡、爆仓线与资金占用</h3>
+    <div class="matrix-wrap" style="max-height:620px;">
+      <table class="cmp-table" id="overviewTable"></table>
+    </div>
+    <div class="src-line">
+      资金占用：期货=12%×杠杆；买认购=该月权利金×杠杆；卖认沽=保证金15%×杠杆。
+      “最大亏损”一列对期货/卖沽按指数归零口径给出，若爆仓线存在则封顶 −100%。
+    </div>
+  </section>
+
+  <section class="chart-card" style="margin-top:18px;">
+    <h3>所选到期日的 IV 敏感性：权利金与盈亏平衡</h3>
+    <div class="matrix-wrap" style="max-height:none;">
+      <table class="cmp-table" id="ivTable"></table>
+    </div>
+    <div class="src-line">
+      各到期月ATM IV：37.60% / 36.03% / 33.39% / 31.19%（2026-11-24）；表中为 Black-76 理论值，实际收益矩阵采用当日结算权利金。
+      IV越高，买认购越贵、卖认沽越划算——这是选择哪种方式的重要变量。
+    </div>
+  </section>
+
+  <section class="chart-card" style="margin-top:18px;">
+    <h3>做多期货 + 期权组合（含期货单独对比）</h3>
+    <p class="combo-note">
+      组合口径：期货与期权按 <b>1:1 名义</b>配对；杠杆 L = <b>每条腿</b>的名义 / 本金，组合总名义 = 2L。
+      例如选择 <b>2×</b> 时：期货名义 = 本金2倍，期权名义 = 本金2倍，<b>合计总名义 = 本金4倍</b>（不是合计2倍）。
+      期货端吃贴水，期权端分别叠加买购 / 卖购 / 买沽 / 卖沽；并加入 <b>期货单独</b> 作为基准对比。
+      期权权利金按所选到期日实际结算价，卖权按15%保证金、未用资金按1.5%年化计息。
+    </p>
+    <div class="lev-tabs" id="comboExpTabs"><span class="lab">到期日：</span></div>
+    <div class="lev-tabs" id="comboLevTabs"><span class="lab">名义杠杆：</span></div>
+    <div class="combo-lev-hint" id="comboLevHint"></div>
+    <div class="combo-grid" id="comboCards"></div>
+    <div class="matrix-wrap" style="max-height:560px;">
+      <table class="cmp-table" id="comboTable"></table>
+    </div>
+    <div id="comboChart" class="chart-container" style="margin-top:18px;"></div>
+    <div class="src-line">
+      “爆仓”表示组合权益亏完、按 −100% 计。<b>期货+买购</b>是双多头；<b>期货+卖购</b>是备兑增强、涨幅超过行权价后封顶；
+      <b>期货+买沽</b>是保护性看跌、下方有底；<b>期货+卖沽</b>是加倍做多、收权利金但下跌双倍受伤。图中灰色虚线为<b>期货单独</b>基准。
+    </div>
+  </section>
+
+  <section class="chart-card" style="margin-top:18px;">
+    <h3>历史回测：IM/MO 上市以来（2022-07 ~ 2026-11）</h3>
+    <p class="bt-note">
+      覆盖 IM/MO 全部可交易历史：<b>52 个月度周期，约 4.3 年</b>（2022-07-22 ~ 2026-11-20）；再往前没有中证1000股指期货/期权，
+      这是实际衍生品数据能覆盖的最长区间。每月到期日收盘滚动：以当日指数收盘、当月 IM 期货价、ATM IV 定价平值期权，
+      持有到下一到期日，按指数收盘现金结算。期权为 Black-76 理论价（非实际成交），未计手续费/冲击/价差；
+      期货保证金12%、卖权15%，闲余资金1.5%年化；逐月复利，亏损超本金按爆仓归零。
+    </p>
+    <div class="bt-legend" id="btLegend"></div>
+    <div class="bt-grid" id="btGrid"></div>
+    <h4 class="bt-sub">年化收益 / 最大回撤汇总</h4>
+    <div class="bt-bench" id="btBenchInfo"></div>
+    <div class="matrix-wrap" style="max-height:none;">
+      <table class="cmp-table" id="btTable"></table>
+    </div>
+    <div class="src-line">
+      回测为月度滚动、理论定价，与上方“持有到固定到期日”的情景表口径不同；历史表现不代表未来。
+      明细见 <a href="历史回测明细.csv">历史回测明细.csv</a> 与 <a href="历史回测汇总.csv">历史回测汇总.csv</a>。
+    </div>
+  </section>
+
+  <section class="chart-card" style="margin-top:18px;">
+    <h3>结论：先看点位落在哪一段，再谈杠杆</h3>
+    <p id="conclIntro" style="font-size:0.85rem;color:#555;line-height:1.8;margin:4px 0 12px;"></p>
+    <div class="concl-grid">
+      <div class="concl a">
+        <h4>A. 低位震荡 / 温和看多：卖沽性价比最高</h4>
+        <p id="conclA"></p>
+      </div>
+      <div class="concl b">
+        <h4>B. 确信到期前上涨：期货最优</h4>
+        <p id="conclB"></p>
+      </div>
+      <div class="concl c">
+        <h4>C. 怕大跌 / 只想博弹性：买购是“保险型做多”</h4>
+        <p id="conclC"></p>
+      </div>
+    </div>
+    <p id="conclOne" style="font-size:0.86rem;color:#444;line-height:1.85;margin:16px 0 4px;padding:12px 16px;background:#f5f7ff;border-radius:8px;"></p>
+  </section>
+
+  <section class="chart-card" style="margin-top:18px;">
+    <h3>关键假设与局限</h3>
+    <ul class="limit-list">
+      <li><b>到期日与价格：</b>到期日为 2026-11-24 实际在挂的 4 个 IM/MO 到期月；期货与期权均按当日中金所结算价买入并持有到期。期权行权价取各月最接近期货结算价的 100 点整数倍（5700 / 5700 / 5600 / 5400）。</li>
+      <li><b>到期时点位：</b>下限取 0.4×现指向下、上限取 2.5×现指向上，各自取整到 500 的整数倍 → 2000~14500，共 26 档，每 500 点一档。</li>
+      <li><b>保证金与利息：</b>期货按12%、卖沽按15%计保证金；未占用资金按 1.5% 年化计息；实际期货公司会加收保证金。</li>
+      <li><b>爆仓口径：</b>按“权益归零”计并封顶 −100%；实际盘中追保/强平会早于零权益点，真实亏损可能小于表中的 −100%。</li>
+      <li><b>未计摩擦成本：</b>手续费、冲击成本、期权买卖价差（MO流动性明显弱于IM）、分红与行权价调整均未计入；实际收益会略低。</li>
+      <li><b>杠杆口径：</b>统一按“名义敞口/本金”计量。单策略表中 2× 指该方式名义为本金2倍；组合表中 2× 指期货、期权<b>各自</b>2倍，合计总名义为本金4倍。若把本金全部买认购，资金杠杆约 11~25 倍（随到期日与权利金变化），盈亏会同比例放大；那不是 0.5~3 倍名义敞口的场景。</li>
+      <li><b>情景假设：</b>只给出到期时点位，不考虑路径；若中途先暴跌触发强平、再涨回目标位，实际结果会与表内不同。</li>
+      <li>本文为情景测算，不构成投资建议。</li>
+    </ul>
+  </section>
+
+  <div class="src-line">
+    数据：中证1000现指取 2026-11-24 收盘；IM期货、MO期权结算价及各月ATM IV取中金所 2026-11 月度归档（2026-11-24）。
+    计算脚本：<a href="calc_long_compare.py">calc_long_compare.py</a>；完整明细：<a href="收益率矩阵.csv">收益率矩阵.csv</a>、<a href="组合收益率矩阵.csv">组合收益率矩阵.csv</a>。
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    <p>量化择时 · 几种做多方式比较 · 数据基准 2026-11-24</p>
+  </div>
+</footer>
+
+<script src="data.js"></script>
+<script src="backtest_data.js"></script>
+<script>
+(function () {
+  const D = window.LONG_COMPARE;
+  const P = D.params;
+  const EXP = D.expiries;
+  const COLORS = ['#3949ab', '#ef6c00', '#00897b'];
+  let curE = 2;
+  let E = EXP[curE];
+  let M = E.methods;
+  let curL = 3;
+  let zoom = { start: 0, end: 100 };
+
+  const fmtPct = (v, d) => (v > 0 ? '+' : '') + v.toFixed(d === undefined ? 1 : d) + '%';
+  const fmt0 = (v) => Math.round(v).toLocaleString('zh-CN');
+  const pctOfSpot = (v) => (v / P.S0 - 1) * 100;
+
+  // ---------- 顶部指标 ----------
+  function renderStats() {
+    const stats = [
+      ['中证1000 现指', P.S0.toFixed(2), '2026-11-24 收盘'],
+      ['到期时点位范围', fmt0(P.price_min) + ' ~ ' + fmt0(P.price_max), '0.4×~2.5×现指，每500点一档'],
+      ['选中到期日', E.label, E.code + '，剩余 ' + E.days + ' 天'],
+      ['IM期货结算价', E.F.toFixed(1), '贴水 ' + Math.abs(E.basis_pct).toFixed(2) + '%（年化 ' + Math.abs(E.basis_ann).toFixed(2) + '%）'],
+      ['平值行权价 / IV', 'K=' + E.K + ' / ' + E.iv.toFixed(2) + '%', 'ATM IV，剩余 ' + E.days + ' 天'],
+      ['权利金（认购 / 认沽）', E.call0.toFixed(1) + ' / ' + E.put0.toFixed(1) + ' 点', '名义的 ' + E.call_premium_pct.toFixed(2) + '% / ' + E.put_premium_pct.toFixed(2) + '%']
+    ];
+    document.getElementById('statGrid').innerHTML = stats.map(s =>
+      `<div class="stat"><div class="k">${s[0]}</div><div class="v">${s[1]}</div><div class="s">${s[2]}</div></div>`
+    ).join('');
+  }
+
+  // ---------- 到期日切换 ----------
+  const expTabs = document.getElementById('expTabs');
+  EXP.forEach((e, i) => {
+    const b = document.createElement('button');
+    b.textContent = e.label + '（' + e.days + '天）';
+    b.dataset.exp = i;
+    if (i === curE) b.className = 'active';
+    b.onclick = () => {
+      curE = i;
+      E = EXP[i];
+      M = E.methods;
+      expTabs.querySelectorAll('button').forEach(x => x.classList.toggle('active', Number(x.dataset.exp) === i));
+      renderAll();
+    };
+    expTabs.appendChild(b);
+  });
+
+  // ---------- 方式卡片中的区间数字 ----------
+  function renderCardRanges() {
+    const basis = EXP.map(e => Math.abs(e.basis_ann));
+    const futZero = EXP.map(e => e.methods[0].zero_point['3']).filter(v => v !== null);
+    const callML = [];
+    EXP.forEach(e => D.levers.forEach(L => callML.push(Math.abs(e.methods[1].maxloss[String(L)]))));
+    const callBE = EXP.map(e => e.methods[1].breakeven['3']);
+    const putBE = EXP.map(e => e.methods[2].breakeven['3']);
+    const putZero = EXP.map(e => e.methods[2].zero_point['3']).filter(v => v !== null);
+    const rng = (a, f) => f(Math.min.apply(null, a)) + '~' + f(Math.max.apply(null, a));
+    document.getElementById('card-fut-basis').textContent = rng(basis, v => v.toFixed(1) + '%');
+    document.getElementById('card-fut-zero').textContent = rng(futZero, fmt0);
+    document.getElementById('card-call-ml').textContent = rng(callML, v => v.toFixed(1) + '%');
+    document.getElementById('card-call-be').textContent = rng(callBE, fmt0);
+    document.getElementById('card-put-be').textContent = rng(putBE, fmt0);
+    document.getElementById('card-put-zero').textContent = rng(putZero, fmt0);
+  }
+
+  // ---------- 杠杆切换 ----------
+  const tabs = document.getElementById('levTabs');
+  D.levers.forEach(L => {
+    const b = document.createElement('button');
+    b.textContent = L + '×';
+    b.dataset.lev = L;
+    if (L === curL) b.className = 'active';
+    b.onclick = () => {
+      curL = L;
+      tabs.querySelectorAll('button').forEach(x => x.classList.toggle('active', Number(x.dataset.lev) === L));
+      renderMatrix();
+      renderChart();
+      renderOverview();
+      renderConclusion();
+    };
+    tabs.appendChild(b);
+  });
+
+  // ---------- 收益矩阵 ----------
+  function renderMatrix() {
+    const L = String(curL);
+    let html = '<thead><tr><th class="l">到期时点位</th><th>相对现指</th>' +
+      M.map(m => `<th><span class="method-dot" style="background:${COLORS[M.indexOf(m)]}"></span>${m.name}</th>`).join('') +
+      '</tr></thead><tbody>';
+    D.levels.forEach((S, i) => {
+      const chg = (S / P.S0 - 1) * 100;
+      html += `<tr><td class="l"><b>${fmt0(S)}</b></td><td class="num ${chg >= 0 ? 'pos' : 'neg'}">${fmtPct(chg)}</td>`;
+      M.forEach(m => {
+        const v = m.returns[L][i];
+        const w = m.wiped[L][i];
+        const cls = w ? 'wiped' : (v > 0 ? 'pos' : (v < 0 ? 'neg' : ''));
+        html += `<td class="num ${cls}">${fmtPct(v)}${w ? '<span class="tag-wipe">爆仓</span>' : ''}</td>`;
+      });
+      html += '</tr>';
+    });
+    document.getElementById('matrixTable').innerHTML = html + '</tbody>';
+  }
+
+  // ---------- 收益曲线 ----------
+  const chart = echarts.init(document.getElementById('retChart'));
+  function renderChart() {
+    const L = String(curL);
+    const series = M.map((m, j) => ({
+      name: m.name,
+      type: 'line',
+      smooth: false,
+      symbol: 'circle',
+      symbolSize: 5,
+      lineStyle: { width: 2.2, color: COLORS[j] },
+      itemStyle: { color: COLORS[j] },
+      emphasis: { focus: 'series' },
+      markLine: j === 0 ? {
+        silent: true, symbol: 'none',
+        label: { formatter: '0%', color: '#999', fontSize: 10, position: 'end' },
+        lineStyle: { color: '#b0b8c4', type: 'dashed', width: 1 },
+        data: [{ yAxis: 0 }]
+      } : undefined,
+      data: m.returns[L]
+    }));
+    chart.setOption({
+      animationDuration: 260,
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(255,255,255,0.98)',
+        borderColor: '#dfe5f0',
+        textStyle: { color: '#333', fontSize: 12 },
+        formatter: function (ps) {
+          const idx = ps[0].dataIndex;
+          const S = D.levels[idx];
+          const chg = (S / P.S0 - 1) * 100;
+          let s = '<div style="font-weight:600;margin-bottom:5px;">' + S + ' 点 ' +
+                  '<span style="color:#888;font-weight:400;">(' + fmtPct(chg) + ')</span></div>';
+          ps.forEach(p => {
+            const w = M[p.seriesIndex].wiped[L][idx];
+            const color = p.value >= 0 ? '#c62828' : '#2e7d32';
+            s += '<div style="display:flex;justify-content:space-between;gap:20px;line-height:1.8;">' +
+                 p.marker + p.seriesName +
+                 '<b style="color:' + color + ';">' + fmtPct(p.value) + '</b>' +
+                 (w ? '<span style="color:#b71c1c;font-size:10px;margin-left:4px;">爆仓</span>' : '') +
+                 '</div>';
+          });
+          return s;
+        }
+      },
+      legend: { top: 0, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 12, color: '#555' } },
+      grid: { left: 58, right: 26, top: 40, bottom: 64 },
+      xAxis: {
+        type: 'category', data: D.levels.map(String), boundaryGap: false,
+        axisLine: { lineStyle: { color: '#d5dce8' } },
+        axisTick: { alignWithLabel: true },
+        axisLabel: { hideOverlap: true, color: '#666', fontSize: 11, interval: 'auto' }
+      },
+      yAxis: {
+        type: 'value', name: '收益率（%）', nameTextStyle: { color: '#999', fontSize: 11 },
+        axisLabel: { formatter: '{value}%', color: '#666', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#f0f3f9' } }
+      },
+      dataZoom: [
+        { type: 'inside', start: zoom.start, end: zoom.end },
+        { type: 'slider', height: 16, bottom: 10, start: zoom.start, end: zoom.end,
+          borderColor: 'transparent', fillerColor: 'rgba(57,73,171,0.12)',
+          handleStyle: { color: '#3949ab' }, textStyle: { color: '#999', fontSize: 10 } }
+      ],
+      series: series
+    }, true);
+  }
+  chart.on('dataZoom', function () {
+    const o = chart.getOption();
+    if (o.dataZoom && o.dataZoom[0]) zoom = { start: o.dataZoom[0].start, end: o.dataZoom[0].end };
+  });
+
+  // ---------- 杠杆速览 ----------
+  function capUse(key, L) {
+    if (key === 'futures') return (P.fut_margin * L).toFixed(1) + '%';
+    if (key === 'call') return (E.call_premium_pct * L).toFixed(1) + '%';
+    return (P.put_margin * L).toFixed(1) + '%';
+  }
+  function renderOverview() {
+    let html = '<thead><tr><th class="l">方式</th><th>杠杆</th><th>资金占用</th>' +
+               '<th>盈亏平衡点</th><th>爆仓点位</th><th>指数归零最大亏损</th></tr></thead><tbody>';
+    M.forEach((m, mi) => {
+      D.levers.forEach((L, li) => {
+        const k = String(L);
+        const zp = m.zero_point[k];
+        const ml = m.key === 'call' ? fmtPct(m.maxloss[k]) :
+          (zp !== null ? '−100.0%' : fmtPct(m.maxloss[k]));
+        const mlCls = ml.indexOf('-') >= 0 || ml.indexOf('−') >= 0 ? 'neg' : '';
+        html += '<tr>';
+        if (li === 0) {
+          html += `<td class="l" rowspan="${D.levers.length}"><span class="method-dot" style="background:${COLORS[mi]}"></span>${m.name}</td>`;
+        }
+        html += `<td class="num">${L}×</td>` +
+                `<td class="num">${capUse(m.key, L)}</td>` +
+                `<td class="num">${fmt0(m.breakeven[k])}</td>` +
+                `<td class="num ${zp !== null ? 'wiped' : ''}">${zp !== null ? fmt0(zp) : '—'}</td>` +
+                `<td class="num ${mlCls}">${ml}</td>` +
+                '</tr>';
+      });
+    });
+    document.getElementById('overviewTable').innerHTML = html + '</tbody>';
+  }
+
+  // ---------- IV 敏感性 ----------
+  function renderIv() {
+    const carry = P.r / 100 * E.T;
+    let html = '<thead><tr><th>平值IV（理论）</th><th>认购权利金（点 / 占名义）</th>' +
+               '<th>认沽权利金（点 / 占名义）</th><th>认购1倍盈亏平衡</th><th>卖沽1倍盈亏平衡</th></tr></thead><tbody>';
+    E.iv_sens.forEach(r => {
+      const callBE = E.K + r.call0 * (1 + carry) + P.S0 * carry;
+      const putBE = E.K - r.put0 - P.S0 * (1 - P.put_margin / 100) * carry;
+      const hi = Math.abs(r.sigma - E.iv) < 0.01;
+      html += `<tr${hi ? ' style="background:#eef2ff;"' : ''}>` +
+        `<td class="num"><b>${r.sigma.toFixed(1)}%</b>${hi ? '（基准）' : ''}</td>` +
+        `<td class="num">${r.call0.toFixed(0)} / ${r.call_premium_pct.toFixed(2)}%</td>` +
+        `<td class="num">${r.put0.toFixed(0)} / ${r.put_premium_pct.toFixed(2)}%</td>` +
+        `<td class="num">${fmt0(callBE)}</td>` +
+        `<td class="num">${fmt0(putBE)}</td></tr>`;
+    });
+    document.getElementById('ivTable').innerHTML = html + '</tbody>';
+  }
+
+  // ---------- 期货 + 期权组合 ----------
+  let curCE = 2, curCL = 3;
+  let CE = EXP[curCE], CM = CE.combos;
+  let comboZoom = { start: 0, end: 100 };
+  const CCOLORS = ['#c62828', '#ef6c00', '#00897b', '#6a1b9a', '#546e7a'];
+  const CSTYLE = {
+    fut_long_call: '双多头：上涨加速，支付权利金',
+    fut_short_call: '备兑增强：收权利金，涨幅超过行权价后封顶',
+    fut_long_put: '保护性看跌：下方有底，上涨保留',
+    fut_short_put: '加倍做多：收权利金，下跌双倍受伤',
+    futures: '单腿多头：吃贴水，线性盈亏'
+  };
+
+  const comboTabs = document.getElementById('comboExpTabs');
+  EXP.forEach((e, i) => {
+    const b = document.createElement('button');
+    b.textContent = e.label + '（' + e.days + '天）';
+    b.dataset.exp = i;
+    if (i === curCE) b.className = 'active';
+    b.onclick = () => {
+      curCE = i; CE = EXP[i]; CM = CE.combos;
+      comboTabs.querySelectorAll('button').forEach(x => x.classList.toggle('active', Number(x.dataset.exp) === i));
+      renderComboAll();
+    };
+    comboTabs.appendChild(b);
+  });
+
+  const comboLevTabs = document.getElementById('comboLevTabs');
+  D.levers.forEach(L => {
+    const b = document.createElement('button');
+    b.textContent = L + '×';
+    b.dataset.lev = L;
+    if (L === curCL) b.className = 'active';
+    b.onclick = () => {
+      curCL = L;
+      comboLevTabs.querySelectorAll('button').forEach(x => x.classList.toggle('active', Number(x.dataset.lev) === L));
+      renderComboAll();
+    };
+    comboLevTabs.appendChild(b);
+  });
+
+  function comboCapital(key, L) {
+    if (key === 'futures') return P.fut_margin * L;
+    if (key === 'fut_long_call') return (P.fut_margin + CE.call_premium_pct) * L;
+    if (key === 'fut_long_put') return (P.fut_margin + CE.put_premium_pct) * L;
+    return (P.fut_margin + P.put_margin) * L;
+  }
+
+  function renderComboCards() {
+    const L = String(curCL);
+    const i6000 = D.levels.indexOf(6000);
+    document.getElementById('comboCards').innerHTML = CM.map((c, j) => {
+      const arr = c.returns[L], w = c.wiped[L];
+      const wIdx = w.map((x, i) => x ? i : -1).filter(i => i >= 0);
+      const minv = Math.min.apply(null, arr);
+      const wipeTxt = wIdx.length
+        ? D.levels[wIdx[0]] + '~' + D.levels[wIdx[wIdx.length - 1]]
+        : '无';
+      return `<div class="combo-card">
+        <h4><span class="method-dot" style="background:${CCOLORS[j]}"></span>${c.name}</h4>
+        <div class="st">${CSTYLE[c.key]}</div>
+        <div class="kv"><span>资金占用</span><b>${comboCapital(c.key, curCL).toFixed(1)}%</b></div>
+        <div class="kv"><span>到期6000点</span><b class="${arr[i6000] >= 0 ? '' : 'bad'}">${fmtPct(arr[i6000])}</b></div>
+        <div class="kv"><span>区间最大亏损</span><b class="bad">${fmtPct(minv)}</b></div>
+        <div class="kv"><span>爆仓价位</span><b class="${wIdx.length ? 'bad' : ''}">${wipeTxt}</b></div>
+      </div>`;
+    }).join('');
+  }
+
+  function renderComboTable() {
+    const L = String(curCL);
+    let html = '<thead><tr><th class="l">到期时点位</th><th>相对现指</th>' +
+      CM.map((c, j) => `<th><span class="method-dot" style="background:${CCOLORS[j]}"></span>${c.name}</th>`).join('') +
+      '</tr></thead><tbody>';
+    D.levels.forEach((S, i) => {
+      const chg = pctOfSpot(S);
+      html += `<tr><td class="l"><b>${fmt0(S)}</b></td><td class="num ${chg >= 0 ? 'pos' : 'neg'}">${fmtPct(chg)}</td>`;
+      CM.forEach(c => {
+        const v = c.returns[L][i], w = c.wiped[L][i];
+        const cls = w ? 'wiped' : (v > 0 ? 'pos' : (v < 0 ? 'neg' : ''));
+        html += `<td class="num ${cls}">${fmtPct(v)}${w ? '<span class="tag-wipe">爆仓</span>' : ''}</td>`;
+      });
+      html += '</tr>';
+    });
+    document.getElementById('comboTable').innerHTML = html + '</tbody>';
+  }
+
+  const comboChart = echarts.init(document.getElementById('comboChart'));
+  function renderComboChart() {
+    const L = String(curCL);
+    const series = CM.map((c, j) => {
+      const isFut = c.key === 'futures';
+      return {
+        name: c.name, type: 'line', smooth: false,
+        symbol: isFut ? 'none' : 'circle', symbolSize: 4,
+        lineStyle: isFut
+          ? { width: 1.5, type: 'dashed', color: CCOLORS[j] }
+          : { width: 2.1, color: CCOLORS[j] },
+        itemStyle: { color: CCOLORS[j] },
+        emphasis: { focus: 'series' },
+        markLine: j === 0 ? {
+          silent: true, symbol: 'none',
+          label: { formatter: '0%', color: '#999', fontSize: 10 },
+          lineStyle: { color: '#b0b8c4', type: 'dashed', width: 1 },
+          data: [{ yAxis: 0 }]
+        } : undefined,
+        data: c.returns[L]
+      };
+    });
+    comboChart.setOption({
+      animationDuration: 260,
+      tooltip: {
+        trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.98)', borderColor: '#dfe5f0',
+        textStyle: { color: '#333', fontSize: 12 },
+        formatter: function (ps) {
+          const idx = ps[0].dataIndex, S = D.levels[idx];
+          let s = '<div style="font-weight:600;margin-bottom:5px;">' + S + ' 点 ' +
+                  '<span style="color:#888;font-weight:400;">(' + fmtPct(pctOfSpot(S)) + ')</span></div>';
+          ps.forEach(p => {
+            const w = p.seriesIndex < CM.length
+              ? CM[p.seriesIndex].wiped[L][idx]
+              : CE.methods[0].wiped[L][idx];
+            const color = p.value >= 0 ? '#c62828' : '#2e7d32';
+            s += '<div style="display:flex;justify-content:space-between;gap:18px;line-height:1.75;">' +
+                 p.marker + p.seriesName + '<b style="color:' + color + ';">' + fmtPct(p.value) + '</b>' +
+                 (w ? '<span style="color:#b71c1c;font-size:10px;margin-left:4px;">爆仓</span>' : '') + '</div>';
+          });
+          return s;
+        }
+      },
+      legend: { top: 0, itemWidth: 13, itemHeight: 8, textStyle: { fontSize: 11, color: '#555' } },
+      grid: { left: 62, right: 26, top: 44, bottom: 64 },
+      xAxis: {
+        type: 'category', data: D.levels.map(String), boundaryGap: false,
+        axisLine: { lineStyle: { color: '#d5dce8' } }, axisTick: { alignWithLabel: true },
+        axisLabel: { hideOverlap: true, color: '#666', fontSize: 11, interval: 'auto' }
+      },
+      yAxis: {
+        type: 'value', name: '收益率（%）', nameTextStyle: { color: '#999', fontSize: 11 },
+        axisLabel: { formatter: '{value}%', color: '#666', fontSize: 11 },
+        splitLine: { lineStyle: { color: '#f0f3f9' } }
+      },
+      dataZoom: [
+        { type: 'inside', start: comboZoom.start, end: comboZoom.end },
+        { type: 'slider', height: 16, bottom: 10, start: comboZoom.start, end: comboZoom.end,
+          borderColor: 'transparent', fillerColor: 'rgba(198,40,40,0.10)',
+          handleStyle: { color: '#c62828' }, textStyle: { color: '#999', fontSize: 10 } }
+      ],
+      series: series
+    }, true);
+  }
+  comboChart.on('dataZoom', function () {
+    const o = comboChart.getOption();
+    if (o.dataZoom && o.dataZoom[0]) comboZoom = { start: o.dataZoom[0].start, end: o.dataZoom[0].end };
+  });
+
+  function renderComboAll() {
+    document.getElementById('comboLevHint').innerHTML =
+      `当前 <b>${curCL}×</b> 指每条腿：期货名义 = 本金 <b>${curCL}×</b>，期权名义 = 本金 <b>${curCL}×</b>，` +
+      `合计总名义 = 本金 <b>${(curCL * 2).toFixed(1).replace('.0', '')}×</b>。`;
+    renderComboCards();
+    renderComboTable();
+    renderComboChart();
+  }
+
+  // ---------- 结论 ----------
+  function renderConclusion() {
+    const L = String(curL);
+    const fut = M[0], call = M[1], put = M[2];
+    const X = E.crossovers;
+    const putBE = put.breakeven[L], futBE = fut.breakeven[L], callBE = call.breakeven[L];
+    const putZ = put.zero_point[L], futZ = fut.zero_point[L];
+
+    document.getElementById('conclIntro').innerHTML =
+      `当前选中 <b>${E.label}</b>（${E.code}，剩余 ${E.days} 天）。在未爆仓区间内，三种方式的收益排序几乎` +
+      `<b>与杠杆无关</b>（杠杆只放大盈亏和爆仓概率）。三条分界线：买购/卖沽 <b>${fmt0(X.call_vs_put)}</b> 点、` +
+      `期货/买购 <b>${fmt0(X.fut_vs_call)}</b> 点、期货/卖沽 <b>${fmt0(X.fut_vs_put)}</b> 点。`;
+
+    const putZeroTxt = putZ !== null
+      ? `但跌破 <b>${fmt0(putZ)} 点</b>即爆仓`
+      : `即使指数归零也不爆仓（最大亏损 ${fmtPct(put.maxloss[L])}）`;
+    document.getElementById('conclA').innerHTML =
+      `只要到期不低于 <b>${fmt0(putBE)} 点</b>（较现指 ${fmtPct(pctOfSpot(putBE))}），卖出认沽就不亏；在 ` +
+      `<b>${fmt0(X.call_vs_put)}~${fmt0(X.fut_vs_put)}</b> 区间，它的收益高于另外两种。` +
+      `${curL}倍杠杆到期收权利金约 <b>${(E.put_premium_pct * curL).toFixed(1)}%</b> 本金，${putZeroTxt}——杠杆建议不超过2倍。`;
+
+    const futZeroTxt = futZ !== null
+      ? `代价是跌破 <b>${fmt0(futZ)} 点</b>爆仓。`
+      : `指数归零时最大亏损 ${fmtPct(fut.maxloss[L])}。`;
+    document.getElementById('conclB').innerHTML =
+      `IM 入场价比现指低 <b>${Math.abs(E.basis_pct).toFixed(2)}%</b>（年化贴水 ${Math.abs(E.basis_ann).toFixed(2)}%），` +
+      `没有时间价值损耗；涨过 <b>${fmt0(futBE)} 点</b>（${curL}倍）即盈利，在 <b>${fmt0(X.fut_vs_put)} 点以上</b>收益最高。${futZeroTxt}`;
+
+    document.getElementById('conclC').innerHTML =
+      `买购最大亏损锁定在 <b>${Math.abs(call.maxloss[L]).toFixed(1)}%</b> 本金；但需要涨过 <b>${fmt0(callBE)} 点</b>才回本。` +
+      `到期低于 <b>${fmt0(X.call_vs_put)} 点</b>时它反而最抗跌；当前平值IV <b>${E.iv.toFixed(2)}%</b>，近月仍处历史高位，` +
+      `权利金偏贵，更稳妥的做法是等IV回落或改用价差组合。`;
+
+    document.getElementById('conclOne').innerHTML =
+      `<b>一句话选择：</b>判断“低位但不确定节奏” → 卖沽（${curL}倍，${fmt0(putBE)} 点以上）；` +
+      `确信“到期前涨过 ${fmt0(X.fut_vs_put)} 点” → IM期货；担心“低位再吃一根大阴线” → 买购轻仓（或期货+买沽保护）。` +
+      `三者并非互斥：卖沽+买购可合成多头（风险逆转），也可用价差组合限制尾部风险。`;
+  }
+
+  // ---------- 历史回测 ----------
+  const BT = window.LONG_BACKTEST;
+  const BT_COLORS = ['#90a4ae', '#3949ab', '#00897b', '#ef6c00', '#c62828', '#6a1b9a'];
+  const BT_BENCH = '#b0bec5';
+  const btCharts = [];
+
+  function renderBacktest() {
+    if (!BT) return;
+    document.getElementById('btLegend').innerHTML =
+      BT.levers.map((L, i) => `<span><i style="background:${BT_COLORS[i]}"></i>${L}×</span>`).join('') +
+      `<span><i style="background:${BT_BENCH}"></i>指数买入持有（虚线）</span>`;
+
+    const bench = BT.benchmark;
+    let peak = 1, mdd = 0;
+    bench.forEach(v => { peak = Math.max(peak, v); mdd = Math.min(mdd, v / peak - 1); });
+    const bcagr = (Math.pow(bench[bench.length - 1], 1 / BT.meta.years) - 1) * 100;
+    document.getElementById('btBenchInfo').innerHTML =
+      `指数买入持有：年化 <b class="${bcagr >= 0 ? 'pos-txt' : 'neg-txt'}">${fmtPct(bcagr)}</b>，` +
+      `最大回撤 <b class="neg-txt">${(mdd * 100).toFixed(1)}%</b>（同期 ${BT.meta.years} 年，${BT.meta.start} ~ ${BT.meta.end}）`;
+
+    document.getElementById('btGrid').innerHTML = BT.strategies.map((s, i) =>
+      `<div class="bt-card"><h4>${s.name}</h4><div class="bt-chart" id="btChart${i}"></div></div>`
+    ).join('');
+
+    BT.strategies.forEach((s, i) => {
+      const el = document.getElementById('btChart' + i);
+      const ch = echarts.init(el);
+      const series = BT.levers.map((L, j) => ({
+        name: L + '×', type: 'line', symbol: 'none',
+        lineStyle: { width: 1.7, color: BT_COLORS[j] },
+        itemStyle: { color: BT_COLORS[j] },
+        emphasis: { focus: 'series' },
+        data: s.series[String(L)]
+      }));
+      series.push({
+        name: '指数', type: 'line', symbol: 'none',
+        lineStyle: { width: 1.3, type: 'dashed', color: BT_BENCH },
+        itemStyle: { color: BT_BENCH },
+        data: bench
+      });
+      ch.setOption({
+        animationDuration: 220,
+        color: BT_COLORS.concat([BT_BENCH]),
+        tooltip: {
+          trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.98)', borderColor: '#dfe5f0',
+          textStyle: { color: '#333', fontSize: 11 },
+          formatter: function (ps) {
+            let out = '<div style="font-weight:600;margin-bottom:4px;">' + ps[0].axisValue + '</div>';
+            ps.forEach(p => {
+              const v = Number(p.value);
+              out += '<div style="display:flex;justify-content:space-between;gap:16px;line-height:1.65;">' +
+                p.marker + p.seriesName +
+                '<b style="color:' + (v >= 1 ? '#c62828' : '#2e7d32') + ';">' +
+                (v > 0 ? v.toFixed(2) : '0.00') + '（' + fmtPct((v - 1) * 100) + '）</b></div>';
+            });
+            return out;
+          }
+        },
+        legend: { show: false },
+        grid: { left: 50, right: 16, top: 12, bottom: 44 },
+        xAxis: {
+          type: 'category', data: BT.dates, boundaryGap: false,
+          axisLine: { lineStyle: { color: '#dde3ee' } }, axisTick: { alignWithLabel: true },
+          axisLabel: { hideOverlap: true, color: '#666', fontSize: 9, interval: 'auto' }
+        },
+        yAxis: {
+          type: 'value', scale: true,
+          axisLabel: { color: '#666', fontSize: 9 },
+          splitLine: { lineStyle: { color: '#f2f5fa' } }
+        },
+        dataZoom: [
+          { type: 'inside' },
+          { type: 'slider', height: 12, bottom: 2, borderColor: 'transparent',
+            fillerColor: 'rgba(57,73,171,0.10)', handleStyle: { color: '#3949ab' },
+            textStyle: { color: '#999', fontSize: 9 } }
+        ],
+        series: series
+      });
+      btCharts.push(ch);
+    });
+
+    let html = '<thead><tr><th class="l">策略</th>' +
+      BT.levers.map(L => `<th>${L}×</th>`).join('') + '</tr></thead><tbody>';
+    BT.strategies.forEach(s => {
+      html += `<tr><td class="l"><b>${s.name}</b></td>`;
+      BT.levers.forEach(L => {
+        const st = s.stats[String(L)];
+        const cls = st.cagr > 0 ? 'pos' : (st.cagr < 0 ? 'neg' : '');
+        html += `<td class="num ${cls}"><div class="bt-cell"><b>${fmtPct(st.cagr)}</b>` +
+                `<span>MDD ${st.mdd.toFixed(0)}% · 胜率 ${st.win.toFixed(0)}%</span></div></td>`;
+      });
+      html += '</tr>';
+    });
+    document.getElementById('btTable').innerHTML = html + '</tbody>';
+  }
+
+  function renderAll() {
+    renderStats();
+    renderMatrix();
+    renderChart();
+    renderOverview();
+    renderIv();
+    renderConclusion();
+  }
+
+  renderCardRanges();
+  renderAll();
+  renderComboAll();
+  renderBacktest();
+
+  window.addEventListener('resize', () => { chart.resize(); comboChart.resize(); btCharts.forEach(c => c.resize()); });
+})();
+</script>
+</body>
+</html>
