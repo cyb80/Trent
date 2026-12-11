@@ -267,6 +267,18 @@
     </div>
   </section>
 
+  <section class="chart-card" style="margin-top:18px;" id="iv-history">
+    <h3>中证1000 隐含波动率历史（日频，<span id="ivhRange"></span>）</h3>
+    <div class="bt-bench" id="ivhInfo"></div>
+    <div id="ivHistChart" style="height:430px;"></div>
+    <div class="src-line">
+      数据：中金所 MO 股指期权每日结算价 → Black-76 反算（脚本 隐含波动率/fetch_iv.py，由 GitHub Actions 每日自动更新），
+      源文件 <a href="../data/iv_data.js">data/iv_data.js</a>。中证1000 期权 2022-07-22 上市，IV 最早只能回溯到该日（共 <b id="ivhCount"></b> 个交易日）；
+      <b>IV30</b> 为按近月与次月方差插值到 30 天的恒定到期口径（类 VIX），<b>近月 ATM IV</b> 受剩余期限影响会抖动更大。
+      下方滑块可拖动/滚轮缩放，点击图表右上角可还原。
+    </div>
+  </section>
+
   <section class="chart-card" style="margin-top:18px;">
     <h3>做多期货 + 期权组合（含期货单独对比）</h3>
     <p class="combo-note">
@@ -307,6 +319,54 @@
     <div class="src-line">
       回测为月度滚动、理论定价，与上方“持有到固定到期日”的情景表口径不同；历史表现不代表未来。
       明细见 <a href="历史回测明细.csv">历史回测明细.csv</a> 与 <a href="历史回测汇总.csv">历史回测汇总.csv</a>。
+    </div>
+  </section>
+
+  <section class="chart-card" style="margin-top:18px;" id="far-option">
+    <h3>组合进阶：期货近月滚动 + 期权远月滚动</h3>
+    <p class="bt-note">
+      前面的组合回测里期货与期权都按月换月，等于每月重付一次保费。这里把<b>期权腿</b>改成“远月买一次、持有多个月”：
+      期货腿仍是最近月 IM 按月到期日滚动，期权腿买入平值认沽后一直持有到到期，到期结算当天再买下一份。
+      期权价格取中金所 MO <b>实际结算价</b>（2022-07 起按月归档，共 54 个月、9.2 万条认沽结算记录），不再是 Black-76 理论价；
+      行权价取最接近该到期月远期（当日 IM 各月份收盘插值）的 100 点整数倍。区间 2022-07-22 ~ 2026-11-20，52 个月度周期。
+    </p>
+    <div class="bt-legend" id="foLegend"></div>
+    <div class="bt-grid" id="foGrid"></div>
+    <h4 class="bt-sub">总体表现</h4>
+    <div class="bt-bench" id="foBench"></div>
+    <div class="matrix-wrap" style="max-height:none;"><table class="cmp-table" id="foTable"></table></div>
+    <h4 class="bt-sub">期权腿成本：换仓次数、保费与净损益</h4>
+    <div class="matrix-wrap" style="max-height:none;"><table class="cmp-table" id="foCost"></table></div>
+    <h4 class="bt-sub">按中证1000涨跌分阶段（1× 复利收益%）</h4>
+    <div class="matrix-wrap" style="max-height:430px;"><table class="cmp-table" id="foPhase"></table></div>
+    <h4 class="bt-sub">固定季月换仓的历史执行记录（推荐口径）</h4>
+    <div class="matrix-wrap" style="max-height:300px;"><table class="cmp-table" id="foRolls"></table></div>
+
+    <h4 class="bt-sub">结论：长期采用选“次季月 / 固定季月滚动”</h4>
+    <div class="concl-grid">
+      <div class="concl a">
+        <h4>A. 长期首选：次季月（约3个月）平值认沽滚动</h4>
+        <p id="foConclA"></p>
+      </div>
+      <div class="concl b">
+        <h4>B. 低摩擦替代：最远月滚动</h4>
+        <p id="foConclB"></p>
+      </div>
+      <div class="concl c">
+        <h4>C. 不建议长期逐月换月</h4>
+        <p id="foConclC"></p>
+      </div>
+    </div>
+    <p id="foConclOne" style="font-size:0.86rem;color:#444;line-height:1.85;margin:16px 0 4px;padding:12px 16px;background:#f5f7ff;border-radius:8px;"></p>
+
+    <div class="src-line">
+      回测脚本：<a href="near_fut_far_opt_backtest.py">near_fut_far_opt_backtest.py</a>；
+      分析过程与结论：<a href="分析过程和结论.md">分析过程和结论.md</a>；
+      明细：<a href="近月期货_远月期权回测.json">近月期货_远月期权回测.json</a>、
+      <a href="近月期货_远月期权_阶段收益.csv">近月期货_远月期权_阶段收益.csv</a>、
+      <a href="近月期货_远月期权_滚动记录.csv">近月期货_远月期权_滚动记录.csv</a>、
+      <a href="近月期货_远月期权_净值对比.png">近月期货_远月期权_净值对比.png</a>。
+      期权按结算价计，未计手续费与买卖价差；历史表现不代表未来，不构成投资建议。
     </div>
   </section>
 
@@ -358,6 +418,8 @@
 
 <script src="data.js"></script>
 <script src="backtest_data.js"></script>
+<script src="far_option_backtest.js"></script>
+<script src="../data/iv_data.js"></script>
 <script>
 (function () {
   const D = window.LONG_COMPARE;
@@ -885,6 +947,267 @@
     document.getElementById('btTable').innerHTML = html + '</tbody>';
   }
 
+  // ---------- 远月期权组合 ----------
+  const FO = window.FAR_OPT_BACKTEST;
+  const FO_COLORS = {
+    fut: '#90a4ae', near_combo: '#3949ab', quarter: '#c62828',
+    quarterly: '#6a1b9a', farthest: '#ef6c00'
+  };
+
+  function renderFarOption() {
+    if (!FO) return;
+    const kinds = FO.order;
+    document.getElementById('foLegend').innerHTML = kinds.map(k =>
+      `<span><i style="background:${FO_COLORS[k]}"></i>${FO.labels[k]}</span>`).join('') +
+      `<span><i style="background:#b0bec5"></i>中证1000指数（虚线）</span>`;
+
+    const bench = FO.benchmark;
+    let peak = 1, mdd = 0;
+    bench.forEach(v => { peak = Math.max(peak, v); mdd = Math.min(mdd, v / peak - 1); });
+    const bcagr = (Math.pow(bench[bench.length - 1], 1 / FO.meta.years) - 1) * 100;
+    document.getElementById('foBench').innerHTML =
+      `同期指数买入持有：年化 <b class="${bcagr >= 0 ? 'pos-txt' : 'neg-txt'}">${fmtPct(bcagr)}</b>，` +
+      `最大回撤 <b class="neg-txt">${(mdd * 100).toFixed(1)}%</b>` +
+      `（${FO.meta.years} 年，${FO.meta.start} ~ ${FO.meta.end}，${FO.meta.cycles} 个月度周期）`;
+
+    // 净值曲线：每档杠杆一张
+    document.getElementById('foGrid').innerHTML = FO.levers.map((L, i) =>
+      `<div class="bt-card"><h4>${L}× 名义杠杆：净值曲线（对数轴）</h4><div class="bt-chart" id="foChart${i}"></div></div>`
+    ).join('');
+
+    FO.levers.forEach((L, i) => {
+      const ch = echarts.init(document.getElementById('foChart' + i));
+      const series = kinds.map(k => ({
+        name: FO.labels[k], type: 'line', symbol: 'none',
+        lineStyle: { width: 1.7, color: FO_COLORS[k] },
+        itemStyle: { color: FO_COLORS[k] },
+        emphasis: { focus: 'series' },
+        data: FO.eq[k][String(L)]
+      }));
+      series.push({
+        name: '指数', type: 'line', symbol: 'none',
+        lineStyle: { width: 1.2, type: 'dashed', color: '#b0bec5' },
+        itemStyle: { color: '#b0bec5' },
+        data: bench
+      });
+      ch.setOption({
+        animationDuration: 220,
+        color: kinds.map(k => FO_COLORS[k]).concat(['#b0bec5']),
+        tooltip: {
+          trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.98)', borderColor: '#dfe5f0',
+          textStyle: { color: '#333', fontSize: 11 },
+          formatter: function (ps) {
+            let out = '<div style="font-weight:600;margin-bottom:4px;">' + ps[0].axisValue + '</div>';
+            ps.forEach(p => {
+              const v = Number(p.value);
+              out += '<div style="display:flex;justify-content:space-between;gap:16px;line-height:1.65;">' +
+                p.marker + p.seriesName +
+                '<b style="color:' + (v >= 1 ? '#c62828' : '#2e7d32') + ';">' +
+                (v > 0 ? v.toFixed(2) : '0.00') + '（' + fmtPct((v - 1) * 100) + '）</b></div>';
+            });
+            return out;
+          }
+        },
+        legend: { show: false },
+        grid: { left: 50, right: 16, top: 12, bottom: 44 },
+        xAxis: {
+          type: 'category', data: FO.dates, boundaryGap: false,
+          axisLine: { lineStyle: { color: '#dde3ee' } }, axisTick: { alignWithLabel: true },
+          axisLabel: { hideOverlap: true, color: '#666', fontSize: 9, interval: 'auto' }
+        },
+        yAxis: {
+          type: 'value', scale: true, logBase: 10,
+          axisLabel: { color: '#666', fontSize: 9 },
+          splitLine: { lineStyle: { color: '#f2f5fa' } }
+        },
+        dataZoom: [{ type: 'inside' }],
+        series: series
+      });
+      btCharts.push(ch);
+    });
+
+    // 总体表现表
+    let html = '<thead><tr><th class="l">策略</th>' +
+      '<th>1× 年化</th><th>1× 回撤</th><th>2× 年化</th><th>2× 回撤</th>' +
+      '<th>1× 月胜率</th><th>1× 最差月</th><th>1× 月波动</th></tr></thead><tbody>';
+    kinds.forEach(k => {
+      const s1 = FO.stats[k]['1'], s2 = FO.stats[k]['2'];
+      html += `<tr><td class="l"><b>${FO.labels[k]}</b></td>` +
+        `<td class="num ${s1.cagr > 0 ? 'pos' : 'neg'}">${fmtPct(s1.cagr)}</td>` +
+        `<td class="num neg">${s1.mdd.toFixed(2)}%</td>` +
+        `<td class="num ${s2.cagr > 0 ? 'pos' : 'neg'}">${fmtPct(s2.cagr)}</td>` +
+        `<td class="num neg">${s2.mdd.toFixed(2)}%</td>` +
+        `<td class="num">${s1.win.toFixed(1)}%</td>` +
+        `<td class="num neg">${fmtPct(s1.worst)}</td>` +
+        `<td class="num">${s1.vol.toFixed(2)}%</td></tr>`;
+    });
+    document.getElementById('foTable').innerHTML = html + '</tbody>';
+
+    // 期权腿成本表
+    html = '<thead><tr><th class="l">期权腿</th><th>换仓次数</th>' +
+      '<th>累计权利金（%本金）</th><th>净损益（%/年）</th><th>平均持有天数</th></tr></thead><tbody>';
+    Object.keys(FO.costs).forEach(name => {
+      const c = FO.costs[name];
+      if (name.indexOf('期货单独') >= 0) return;
+      html += `<tr><td class="l">${name}</td><td class="num">${c.rolls}</td>` +
+        `<td class="num">${c.premium.toFixed(1)}%</td>` +
+        `<td class="num ${c.net_annual >= 0 ? 'pos' : 'neg'}">${fmtPct(c.net_annual)}</td>` +
+        `<td class="num">${Math.round(c.days)}</td></tr>`;
+    });
+    document.getElementById('foCost').innerHTML = html + '</tbody>';
+
+    // 分阶段表
+    html = '<thead><tr><th class="l">阶段</th><th>指数涨跌</th><th>月数</th>' +
+      kinds.map(k => `<th>${FO.labels[k]}</th>`).join('') + '</tr></thead><tbody>';
+    FO.phases.forEach(r => {
+      const chg = r['指数涨跌'];
+      html += `<tr><td class="l">${r['阶段']}</td>` +
+        `<td class="num ${chg > 0 ? 'pos' : 'neg'}">${fmtPct(chg)}</td>` +
+        `<td class="num">${r['月数']}</td>` +
+        kinds.map(k => {
+          const v = r[FO.labels[k]];
+          return `<td class="num ${v > 0 ? 'pos' : 'neg'}">${fmtPct(v)}</td>`;
+        }).join('') + '</tr>';
+    });
+    document.getElementById('foPhase').innerHTML = html + '</tbody>';
+
+    // 固定季月换仓记录
+    const qlabel = FO.labels['quarterly'];
+    const qrows = FO.rolls.filter(r => r['策略'] === qlabel);
+    html = '<thead><tr><th>买入日</th><th>到期日</th><th>行权价</th>' +
+      '<th>权利金（点）</th><th>剩余天数</th></tr></thead><tbody>';
+    qrows.forEach(r => {
+      html += `<tr><td class="num">${r['买入日']}</td><td class="num">${r['到期日']}</td>` +
+        `<td class="num">${r['行权价']}</td><td class="num">${r['权利金']}</td>` +
+        `<td class="num">${r['剩余天数']}</td></tr>`;
+    });
+    document.getElementById('foRolls').innerHTML = html + '</tbody>';
+
+    // 结论
+    const S = (k, L) => FO.stats[k][String(L)];
+    document.getElementById('foConclA').innerHTML =
+      `次季月滚动 1× 年化 <b>${S('quarter', 1).cagr.toFixed(2)}%</b>、回撤 <b>${S('quarter', 1).mdd.toFixed(2)}%</b>，` +
+      `2× 年化 <b>${S('quarter', 2).cagr.toFixed(2)}%</b>、回撤 <b>${S('quarter', 2).mdd.toFixed(2)}%</b>，` +
+      `在四个组合里收益最高；18 次换仓、累计保费 74% 本金，期权腿净损益 +1.32%/年。` +
+      `固定季月换仓（规则更简单、季月合约流动性最好）为 1× ${S('quarterly', 1).cagr.toFixed(2)}% / ${S('quarterly', 1).mdd.toFixed(2)}%，` +
+      `差异属样本噪音，<b>实操建议用固定季月版</b>。`;
+    document.getElementById('foConclB').innerHTML =
+      `最远月滚动 1× 年化 <b>${S('farthest', 1).cagr.toFixed(2)}%</b>、回撤 <b>${S('farthest', 1).mdd.toFixed(2)}%</b>，` +
+      `月波动 <b>${S('farthest', 1).vol.toFixed(2)}%</b> 最低，换仓仅 6 次、累计保费 41.5% 本金；` +
+      `但样本内只有 6 次换仓，统计噪音大，且最远月合约买卖价差明显更宽，实际执行会侵蚀优势。`;
+    document.getElementById('foConclC').innerHTML =
+      `逐月换月 1× 年化 ${S('near_combo', 1).cagr.toFixed(2)}%、回撤 ${S('near_combo', 1).mdd.toFixed(2)}%，` +
+      `换仓 52 次、累计保费 <b>133.6%</b> 本金，是收益最低的组合；它的优势只在单月最差仅 ` +
+      `<b>${S('near_combo', 1).worst.toFixed(2)}%</b>，适合短期事件对冲而非长期持有。`;
+    document.getElementById('foConclOne').innerHTML =
+      `<b>一句话：</b>长期做多中证1000，用“近月 IM 月度滚动 + 平值认沽季度滚动”，1×~1.5× 名义，` +
+      `每年只需 12 次期货换月 + 4 次期权换仓；下跌阶段保护够用（2023-11~2024-02 指数 -18.9%，期货 -15.8%、组合 -4.4%），` +
+      `上涨阶段比逐月方案少付保费（2024-09~12 指数 +40.5%，组合 +35.5% vs 逐月 +26.7%）。`;
+  }
+
+  // ---------- 中证1000 IV 历史折线 ----------
+  const IVD = window.IV_DATA;
+
+  function renderIvHistory() {
+    if (!IVD) return;
+    const dates = IVD.dates, iv = IVD.iv, iv30 = IVD.iv30;
+    document.getElementById('ivhCount').textContent = IVD.count;
+    document.getElementById('ivhRange').textContent = dates[0] + ' ~ ' + dates[dates.length - 1];
+
+    const sorted = iv30.slice().sort((a, b) => a - b);
+    const qtl = p => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)))];
+    const mean = iv30.reduce((a, b) => a + b, 0) / iv30.length;
+    const cur = iv30[iv30.length - 1];
+    const rank = iv30.filter(v => v <= cur).length / iv30.length * 100;
+    let hi = 0, lo = 0;
+    iv30.forEach((v, i) => {
+      if (v > iv30[hi]) hi = i;
+      if (v < iv30[lo]) lo = i;
+    });
+    document.getElementById('ivhInfo').innerHTML =
+      `当前 IV30 <b class="${cur > mean ? 'pos-txt' : 'neg-txt'}">${cur.toFixed(2)}%</b>` +
+      `（${IVD.dates[IVD.dates.length - 1]}，历史 <b>${rank.toFixed(1)}</b> 分位）；` +
+      `区间均值 ${mean.toFixed(1)}%、中位数 ${qtl(0.5).toFixed(1)}%、` +
+      `25~75 分位 ${qtl(0.25).toFixed(1)}%~${qtl(0.75).toFixed(1)}%；` +
+      `最高 ${iv30[hi].toFixed(1)}%（${dates[hi]}）、最低 ${iv30[lo].toFixed(1)}%（${dates[lo]}）。`;
+
+    const ch = echarts.init(document.getElementById('ivHistChart'));
+    ch.setOption({
+      animationDuration: 240,
+      color: ['#3949ab', '#90a4ae'],
+      legend: { top: 0, right: 8, itemWidth: 18, itemHeight: 3, textStyle: { fontSize: 11, color: '#555' } },
+      tooltip: {
+        trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.98)', borderColor: '#dfe5f0',
+        textStyle: { color: '#333', fontSize: 11 },
+        formatter: function (ps) {
+          let out = '<div style="font-weight:600;margin-bottom:4px;">' + ps[0].axisValue + '</div>';
+          ps.forEach(p => {
+            out += '<div style="display:flex;justify-content:space-between;gap:16px;line-height:1.65;">' +
+              p.marker + p.seriesName + '<b>' + Number(p.value).toFixed(2) + '%</b></div>';
+          });
+          return out;
+        }
+      },
+      grid: { left: 52, right: 18, top: 34, bottom: 78 },
+      xAxis: {
+        type: 'category', data: dates, boundaryGap: false,
+        axisLine: { lineStyle: { color: '#dde3ee' } },
+        axisLabel: { hideOverlap: true, color: '#666', fontSize: 9 }
+      },
+      yAxis: {
+        type: 'value', scale: true, name: '年化 %', nameTextStyle: { color: '#999', fontSize: 10 },
+        axisLabel: { color: '#666', fontSize: 9, formatter: '{value}%' },
+        splitLine: { lineStyle: { color: '#f2f5fa' } }
+      },
+      dataZoom: [
+        { type: 'inside', throttle: 60 },
+        {
+          type: 'slider', height: 24, bottom: 14, left: 52, right: 18,
+          borderColor: '#e3e8f2', fillerColor: 'rgba(57,73,171,0.10)',
+          handleStyle: { color: '#3949ab' }, moveHandleSize: 5,
+          dataBackground: { lineStyle: { color: '#c5cae9' }, areaStyle: { color: '#e8eaf6' } },
+          selectedDataBackground: { lineStyle: { color: '#7986cb' }, areaStyle: { color: '#c5cae9' } },
+          textStyle: { color: '#888', fontSize: 9 }
+        }
+      ],
+      series: [
+        {
+          name: 'IV30（30天恒定到期）', type: 'line', symbol: 'none', smooth: false,
+          lineStyle: { width: 1.6, color: '#3949ab' },
+          itemStyle: { color: '#3949ab' },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: 'rgba(57,73,171,0.22)' },
+              { offset: 1, color: 'rgba(57,73,171,0.02)' }
+            ])
+          },
+          markLine: {
+            silent: true, symbol: 'none',
+            label: { fontSize: 9, color: '#888', formatter: '{b} {c}%',
+                     position: 'insideEndTop', distance: 2 },
+            lineStyle: { type: 'dashed', width: 1 },
+            data: [
+              { yAxis: cur, name: '最新', lineStyle: { color: '#c62828', width: 1.2 },
+                label: { color: '#c62828', fontWeight: 'bold' } },
+              { yAxis: qtl(0.8), name: '80分位', lineStyle: { color: '#ef6c00' } },
+              { yAxis: qtl(0.5), name: '中位数', lineStyle: { color: '#9aa3b2' } },
+              { yAxis: qtl(0.2), name: '20分位', lineStyle: { color: '#2e7d32' },
+                label: { color: '#2e7d32' } }
+            ]
+          },
+          data: iv30
+        },
+        {
+          name: '近月 ATM IV', type: 'line', symbol: 'none',
+          lineStyle: { width: 1, color: 'rgba(144,164,174,0.85)' },
+          itemStyle: { color: '#90a4ae' },
+          data: iv
+        }
+      ]
+    });
+    btCharts.push(ch);
+  }
+
   function renderAll() {
     renderStats();
     renderMatrix();
@@ -898,6 +1221,8 @@
   renderAll();
   renderComboAll();
   renderBacktest();
+  renderFarOption();
+  renderIvHistory();
 
   window.addEventListener('resize', () => { chart.resize(); comboChart.resize(); btCharts.forEach(c => c.resize()); });
 })();
