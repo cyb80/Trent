@@ -939,6 +939,98 @@ def _reliability(p, real, edges=(0.0, 0.2, 0.4, 0.6, 0.8, 1.0)):
     return rows
 
 
+def _eq_stats(eq, pos):
+    """权益曲线指标：年化、最大回撤、波动、夏普、Calmar、平均仓位、调仓次数。"""
+    a = np.asarray(eq, dtype=float)
+    if len(a) < 2:
+        return {}
+    d = a[1:] / a[:-1] - 1.0
+    yrs = len(d) / 252.0
+    ann = float(a[-1] ** (1.0 / yrs) - 1.0) if a[-1] > 0 else -1.0
+    peak = np.maximum.accumulate(a)
+    mdd = float((a / peak - 1.0).min())
+    sd = float(np.std(d))
+    sharpe = float(np.mean(d) / sd * math.sqrt(252)) if sd > 1e-12 else 0.0
+    chg = np.abs(np.diff(np.asarray(pos, dtype=float))) > 1e-9
+    return {
+        'total': round(float(a[-1] - 1.0), 4),
+        'ann': round(ann, 4),
+        'mdd': round(mdd, 4),
+        'vol': round(sd * math.sqrt(252), 4),
+        'sharpe': round(sharpe, 2),
+        'calmar': round(ann / abs(mdd), 2) if mdd < -1e-9 else None,
+        'exposure': round(float(np.mean(pos)), 3),
+        'trades': int(chg.sum()),
+    }
+
+
+def _run_equity(close, ts, targets, cost):
+    """按调仓日目标仓位逐日滚动：调仓日收盘换仓并扣成本，赚取次日开始的指数日收益。"""
+    n = len(close)
+    if not len(ts):
+        return np.array([]), np.array([])
+    rmap = {int(t): float(x) for t, x in zip(ts, targets)}
+    t0 = int(ts[0])
+    pos, val = 0.0, 1.0
+    eq, pos_arr = [], []
+    for d in range(t0, n):
+        if d in rmap:
+            newp = rmap[d]
+            val *= (1.0 - cost * abs(newp - pos))
+            pos = newp
+        eq.append(val)
+        pos_arr.append(pos)
+        if d + 1 < n:
+            val *= (1.0 + pos * (close[d + 1] / close[d] - 1.0))
+    return np.asarray(eq, dtype=float), np.asarray(pos_arr, dtype=float)
+
+
+def _backtest_strategy(feat, ts, sig, step=5, cost=0.0005):
+    """把 20 日期限的概率与收益分布映射为仓位，回测年化收益与最大回撤。
+
+    只做多（空仓=现金 0 收益）；调仓日 t 收盘用当时可见信息定仓，赚取 t→t+step 的收益；
+    仓位变化按 |Δ仓位| × cost 扣交易成本。凯利仓位用相似日收益分布的条件均值赔率。
+    """
+    close = np.asarray(feat['close'], dtype=float)
+    dates = feat['dates']
+    if not ts or len(ts) < 5:
+        return {}
+    p = np.array(sig['p'], dtype=float)
+    up = np.array([np.nan if x is None else x for x in sig['up']], dtype=float)
+    dn = np.array([np.nan if x is None else x for x in sig['dn']], dtype=float)
+    ok = np.isfinite(p)
+    pz = np.where(ok, p, 0.0)
+    # 凯利：b = 上涨条件均值 / |下跌条件均值|，f = p - (1-p)/b，截断 [0,1]
+    b = np.zeros_like(pz)
+    good = np.isfinite(up) & np.isfinite(dn) & (np.abs(dn) > 1e-9)
+    b[good] = up[good] / np.abs(dn[good])
+    f_k = np.where(good & (b > 1e-9), pz - (1.0 - pz) / np.where(b > 1e-9, b, 1.0), 0.0)
+    f_k = np.clip(np.where(ok, f_k, 0.0), 0.0, 1.0)
+
+    defs = [
+        ('bh', '买入持有', np.ones(len(ts)), 0.0),
+        ('thr55', '概率阈值 p≥55%', np.where(pz >= 0.55, 1.0, 0.0), cost),
+        ('thr60', '概率阈值 p≥60%', np.where(pz >= 0.60, 1.0, 0.0), cost),
+        ('lin', '线性仓位 (p−45%)/15%', np.clip((pz - 0.45) / 0.15, 0.0, 1.0), cost),
+        ('kelly', '凯利仓位（含赔率）', f_k, cost),
+    ]
+    out = {'h': 20, 'step': step, 'cost': cost, 'dates': [], 'strategies': {}}
+    ds = 5
+    for name, label, tg, c in defs:
+        eq, ps = _run_equity(close, ts, tg, c)
+        if len(eq) < 2:
+            continue
+        m = _eq_stats(eq, ps)
+        m['label'] = label
+        m['eq'] = [round(float(x), 4) for x in eq[::ds]]
+        out['strategies'][name] = m
+    if out['strategies']:
+        t0 = int(ts[0])
+        ln = len(next(iter(out['strategies'].values()))['eq'])
+        out['dates'] = [dates[min(t0 + i * ds, len(dates) - 1)] for i in range(ln)]
+    return out
+
+
 def backtest(feat, mats, start='2016-01-04', step=5, horizons=HORIZONS):
     """滚动回测：只用 t 时点可见信息，逐期评估概率校准与区间覆盖。"""
     dates = pd.DatetimeIndex(pd.to_datetime(feat['dates']))
@@ -949,6 +1041,8 @@ def backtest(feat, mats, start='2016-01-04', step=5, horizons=HORIZONS):
     idxs = list(range(i0, n, step))
 
     res = {'dates': [], 'h': {}}
+    ts = []
+    sig = {'p': [], 'up': [], 'dn': []}
     store = {h: {'p': [], 'real': [], 'base': [], 'lo': [], 'hi': [], 'rr': []} for h in horizons}
     for t in idxs:
         if t < MIN_HIST:
@@ -957,6 +1051,11 @@ def backtest(feat, mats, start='2016-01-04', step=5, horizons=HORIZONS):
         if not pred:
             continue
         res['dates'].append(feat['dates'][t])
+        ts.append(t)
+        it20 = pred.get('20') if 20 in horizons else None
+        sig['p'].append(it20['p_up'] if it20 else np.nan)
+        sig['up'].append(it20.get('up_mean') if it20 else None)
+        sig['dn'].append(it20.get('down_mean') if it20 else None)
         for h in horizons:
             it = pred.get(str(h))
             fwd = close[min(t + h, n - 1)] / close[t] - 1.0 if t + h < n else np.nan
@@ -999,6 +1098,7 @@ def backtest(feat, mats, start='2016-01-04', step=5, horizons=HORIZONS):
             'base': [round(float(x), 4) if np.isfinite(x) else None for x in base],
             'metrics': metrics,
         }
+    res['strat'] = _backtest_strategy(feat, ts, sig, step=step)
     return res
 
 

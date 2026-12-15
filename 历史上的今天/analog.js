@@ -698,6 +698,89 @@
     chart.resize();
   }
 
+  // ---------------------------------------------------------------- 策略回测
+  var STRAT_ORDER = ['bh', 'thr55', 'thr60', 'lin', 'kelly'];
+  var STRAT_COLOR = { bh: '#9aa7b6', thr55: '#1e88e5', thr60: '#3949ab', lin: '#43a047', kelly: '#e53935' };
+
+  function renderStrat() {
+    var bt = btOf(state.idx), st = bt.strat || {};
+    var tab = document.getElementById('strat-table');
+    var dom = document.getElementById('chart-strat');
+    if (!tab || !dom) return;
+    if (!st.dates || !st.dates.length || !st.strategies) {
+      tab.innerHTML = '<div class="note">暂无策略回测数据</div>';
+      dom.innerHTML = '';
+      return;
+    }
+    var rows = '';
+    STRAT_ORDER.forEach(function (k) {
+      var s = st.strategies[k];
+      if (!s) return;
+      rows += '<tr><td class="l">' + s.label + '</td>' +
+        '<td class="' + (s.ann > 0 ? 'pos' : 'neg') + '">' + (s.ann * 100).toFixed(1) + '%</td>' +
+        '<td class="neg">' + (s.mdd * 100).toFixed(1) + '%</td>' +
+        '<td>' + (s.total * 100).toFixed(1) + '%</td>' +
+        '<td>' + (s.sharpe === undefined ? '—' : s.sharpe.toFixed(2)) + '</td>' +
+        '<td>' + (s.calmar === null || s.calmar === undefined ? '—' : s.calmar.toFixed(2)) + '</td>' +
+        '<td>' + (s.exposure * 100).toFixed(0) + '%</td>' +
+        '<td class="muted">' + s.trades + '</td></tr>';
+    });
+    tab.innerHTML = '<table class="dt"><thead><tr><th class="l">策略</th><th>年化收益</th><th>最大回撤</th>' +
+      '<th>累计收益</th><th>夏普</th><th>Calmar</th><th>平均仓位</th><th>调仓次数</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table>';
+
+    var series = STRAT_ORDER.filter(function (k) { return !!st.strategies[k]; }).map(function (k) {
+      var s = st.strategies[k];
+      return {
+        name: s.label, type: 'line', data: s.eq, symbol: 'none',
+        lineStyle: {
+          color: STRAT_COLOR[k] || '#888',
+          width: k === 'bh' ? 1.8 : 1.3,
+          type: k === 'bh' ? 'dashed' : 'solid'
+        },
+        z: k === 'bh' ? 1 : 3
+      };
+    });
+    var chart = charts.strat || (charts.strat = echarts.init(dom));
+    chart.setOption({
+      animation: false,
+      tooltip: {
+        trigger: 'axis',
+        formatter: function (ps) {
+          var h = '<b>' + ps[0].name + '</b>';
+          ps.forEach(function (p) {
+            h += '<br/>' + p.marker + p.seriesName + '：' + p.value.toFixed(3) +
+              '（' + ((p.value - 1) * 100).toFixed(1) + '%）';
+          });
+          return h;
+        }
+      },
+      legend: { type: 'scroll', left: 10, right: 130, top: 2, itemWidth: 16, itemHeight: 8, textStyle: { fontSize: 11 } },
+      grid: { left: 54, right: 18, top: 34, bottom: 50 },
+      dataZoom: [
+        { type: 'inside', xAxisIndex: 0 },
+        { type: 'slider', xAxisIndex: 0, height: 16, bottom: 8 }
+      ],
+      xAxis: {
+        type: 'category', data: st.dates, boundaryGap: false,
+        axisLabel: { fontSize: 10, hideOverlap: true, formatter: function (v) { return String(v).slice(0, 7); } }
+      },
+      yAxis: {
+        type: 'value', scale: true, name: '净值',
+        axisLabel: { fontSize: 10 }, splitLine: { lineStyle: { color: '#f0f2f5' } }
+      },
+      series: series
+    }, true);
+    chart.resize();
+
+    document.getElementById('strat-note').innerHTML =
+      '规则：每个调仓日 t 仅用当时可见信息，取 <b>20 日</b>期限的上涨概率 p 与相似日收益分布决定仓位，按 t 日收盘调仓，' +
+      '赚取随后 5 个交易日的指数日收益；只做多（空仓时收益为 0），仓位变化按单边 5bp 扣成本，区间自 2016-01-04 起。<br/>' +
+      '策略含义：<b>阈值</b>=p≥55% 或 60% 才满仓；<b>线性</b>=(p−45%)/15% 映射到 0~1；' +
+      '<b>凯利</b>=f = p − (1−p)/b，b=上涨条件均值÷|下跌条件均值|（赔率来自收益分布），截断 0~1。<br/>' +
+      '注意：20 日期限的方向命中率仅约 53%、Brier 与基准接近，策略表现可能接近甚至跑输买入持有，仅作参考。';
+  }
+
   // ---------------------------------------------------------------- 方法说明
   function renderMethod() {
     var w = D.method.blocks;
@@ -746,6 +829,7 @@
     renderMetrics();
     renderCalib();
     renderBtSeries();
+    renderStrat();
     // 所有图统一在右上角标注数据截止日
     Object.keys(charts).forEach(function (k) {
       if (charts[k]) charts[k].setOption({ graphic: cutoffGraphic() });
