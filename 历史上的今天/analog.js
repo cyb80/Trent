@@ -731,11 +731,14 @@
 
     var series = STRAT_ORDER.filter(function (k) { return !!st.strategies[k]; }).map(function (k) {
       var s = st.strategies[k];
+      var c = STRAT_COLOR[k] || '#888';
       return {
         name: s.label, type: 'line', data: s.eq, symbol: 'none',
+        color: c,
+        itemStyle: { color: c },
         lineStyle: {
-          color: STRAT_COLOR[k] || '#888',
-          width: k === 'bh' ? 1.8 : 1.3,
+          color: c,
+          width: k === 'bh' ? 2 : 1.4,
           type: k === 'bh' ? 'dashed' : 'solid'
         },
         z: k === 'bh' ? 1 : 3
@@ -755,8 +758,11 @@
           return h;
         }
       },
-      legend: { type: 'scroll', left: 10, right: 130, top: 2, itemWidth: 16, itemHeight: 8, textStyle: { fontSize: 11 } },
-      grid: { left: 54, right: 18, top: 34, bottom: 50 },
+      legend: {
+        type: 'scroll', left: 10, right: 140, top: 4, itemWidth: 20, itemHeight: 9,
+        itemGap: 14, textStyle: { fontSize: 11 }
+      },
+      grid: { left: 52, right: 20, top: 52, bottom: 50 },
       dataZoom: [
         { type: 'inside', xAxisIndex: 0 },
         { type: 'slider', xAxisIndex: 0, height: 16, bottom: 8 }
@@ -766,7 +772,8 @@
         axisLabel: { fontSize: 10, hideOverlap: true, formatter: function (v) { return String(v).slice(0, 7); } }
       },
       yAxis: {
-        type: 'value', scale: true, name: '净值',
+        type: 'value', scale: true, name: '净值（起点=1）', nameGap: 10,
+        nameTextStyle: { fontSize: 10, color: '#8b98a8', align: 'left' },
         axisLabel: { fontSize: 10 }, splitLine: { lineStyle: { color: '#f0f2f5' } }
       },
       series: series
