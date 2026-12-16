@@ -100,23 +100,29 @@ def _months(a, b):
 
 
 def fetch_mo_puts():
-    """下载中金所月度归档，抽取 MO 认沽“今结算”，缓存到 CSV。"""
-    have = set()
+    """下载中金所月度归档，抽取 MO 认沽“今结算”，缓存到 CSV。
+
+    历史月份已缓存则跳过；最近两个月每次重抓，以便当月新增交易日与修订能及时并入。
+    """
     if os.path.exists(CACHE):
-        old = pd.read_csv(CACHE, dtype={"date": str})
+        old = pd.read_csv(CACHE, dtype={"date": str, "month": str})
         have = set(old["month"].unique())
-        rows = old[["date", "code", "settle"]].values.tolist()
+        rows = old[["date", "code", "settle", "month"]].values.tolist()
     else:
-        rows = []
+        have, rows = set(), []
+
+    today = date.today()
+    end = (today.year, today.month)
+    recent = {"%04d%02d" % end, "%04d%02d" % ((today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1))}
 
     idx = pd.read_excel(os.path.join(ROOT, "data", "指数行情序列.xlsx"), sheet_name="000852.SH")
     idx = idx.rename(columns={"Unnamed: 0": "date"})
     idx["date"] = pd.to_datetime(idx["date"])
     close = {d.date(): float(v) for d, v in zip(idx["date"], idx["CLOSE"])}
 
-    for (y, m) in _months((2022, 7), (2026, 12)):
+    for (y, m) in _months((2022, 7), end):
         ym = "%04d%02d" % (y, m)
-        if ym in have:
+        if ym in have and ym not in recent:
             continue
         zf = None
         for attempt in range(3):
@@ -131,6 +137,8 @@ def fetch_mo_puts():
         if zf is None:
             print("  [warn] %s 归档下载失败" % ym)
             continue
+        if ym in have:
+            rows = [r for r in rows if r[3] != ym]  # 重抓月份先移除旧行
         n = 0
         for name in sorted(zf.namelist()):
             mt = re.match(r"^(\d{8})_1\.csv$", os.path.basename(name))
@@ -428,7 +436,7 @@ def main():
     costs = {"near_combo": cost_summary(near_combo), "quarter": cost_summary(sims["quarter"]),
              "quarterly": cost_summary(sims["quarterly"]),
              "farthest": cost_summary(sims["farthest"])}
-    print("\n期权腿成本（52个月，1x 名义）")
+    print("\n期权腿成本（%d个月，1x 名义）" % len(cycles))
     print("%-34s %8s %14s %14s %10s" % ("策略", "换仓次数", "累计权利金%本金", "净损益%/年", "平均持有天"))
     for k, v in costs.items():
         print("%-34s %8d %14.1f %14.2f %10.0f"
@@ -473,10 +481,21 @@ def main():
         json.dump(js, f, ensure_ascii=False, separators=(",", ":"), default=str)
         f.write(";\n")
 
-    # 净值曲线对比图
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
+    # 净值曲线对比图（服务器无 matplotlib/中文字体时跳过，不影响 js/json/csv 输出）
+    try:
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except Exception as e:
+        print("  [warn] matplotlib 不可用，跳过 PNG：%s" % e)
+        plt = None
+    if plt is not None:
+        _plot_png(plt, marks, close, res, labels, LEVERS)
+    print("\n已输出 近月期货_远月期权回测.json / 近月期货_远月期权_阶段收益.csv / "
+          "近月期货_远月期权_滚动记录.csv / 近月期货_远月期权_净值对比.png")
+
+
+def _plot_png(plt, marks, close, res, labels, LEVERS):
     plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "Arial Unicode MS"]
     plt.rcParams["axes.unicode_minus"] = False
     x = pd.to_datetime(marks)
@@ -498,13 +517,11 @@ def main():
             ax.spines[sp].set_visible(False)
         ax.legend(fontsize=8.5, frameon=False, loc="upper left")
         ax.tick_params(axis="x", labelsize=9)
-    fig.suptitle("近月期货 + 远月平值认沽（远月滚动）与逐月组合对比  2022-07 ~ 2026-11", fontsize=14)
+    fig.suptitle("近月期货 + 远月平值认沽（远月滚动）与逐月组合对比  %s ~ %s"
+                 % (str(marks[0])[:7], str(marks[-1])[:7]), fontsize=14)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     fig.savefig(os.path.join(HERE, "近月期货_远月期权_净值对比.png"), bbox_inches="tight", facecolor="white")
     plt.close(fig)
-
-    print("\n已输出 近月期货_远月期权回测.json / 近月期货_远月期权_阶段收益.csv / "
-          "近月期货_远月期权_滚动记录.csv / 近月期货_远月期权_净值对比.png")
 
 
 if __name__ == "__main__":

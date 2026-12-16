@@ -98,6 +98,21 @@ jobs:
         continue-on-error: true
         run: python 隐含波动率/fetch_iv.py
 
+      # 几种做多方式比较：用最新交易日现指 + 在挂 IM/MO 结算价重建情景比较表
+      - name: 更新做多方式情景比较
+        continue-on-error: true
+        run: python "几种做多方式比较/calc_long_compare.py"
+
+      # 做多方式历史回测延伸到最近一个已到期的完整月度周期
+      - name: 更新做多方式历史回测
+        continue-on-error: true
+        run: python "几种做多方式比较/backtest_long_compare.py"
+
+      # 近月期货+远月期权滚动回测：增量刷新最近两个月的 MO 结算缓存并重算
+      - name: 更新远月期权滚动回测
+        continue-on-error: true
+        run: python "几种做多方式比较/near_fut_far_opt_backtest.py"
+
       # 历史上的今天/analog_core.py：8 维状态相似日匹配 → 各期限上涨概率与涨跌空间。
       # 依赖前面的 xlsx / v6_futures / iv 更新; 失败时沿用仓库内已有 analog_data.js。
       - name: 生成相似日概率与空间推算
@@ -112,6 +127,7 @@ jobs:
           git add scripts/fetch_rsrs.py
           git add "隐含波动率/iv_history.csv"
           git add "历史上的今天/"
+          git add "几种做多方式比较/"
           git diff --cached --quiet || git commit -m "chore: 每日数据更新 $(TZ='Asia/Shanghai' date +'%Y-%m-%d %H:%M') [skip ci]"
           git push
         env:

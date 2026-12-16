@@ -1,48 +1,159 @@
 # -*- coding: utf-8 -*-
 """中证1000 三种做多方式比较：股指期货 / 买入认购 / 卖出认沽。
 
-到期日可选为 2026-11-24 实际在挂的 4 个 IM/MO 到期月：
-    2612(2026-12-18) / 2701(2027-01-15) / 2703(2027-03-19) / 2706(2027-06-18)
-
-数据口径
---------
-* 现指 S0 = 5799.01（2026-11-24 收盘）。
-* 各到期月 IM 期货、MO 平值期权均取 2026-11-24 中金所结算价（同源归档）。
-* 期权行权价 K 取最接近该月期货结算价的 100 点整数倍。
+动态口径（每次运行取最新交易日）
+--------------------------------
+* 现指 S0：data/指数行情序列.xlsx 的 000852.SH 最新收盘。
+* 到期月：中金所月度归档中最新交易日在挂的 IM 合约（通常为当季 4 个到期月）。
+* F / K / 权利金 / IV：该交易日 IM 期货结算价、最接近期货价的 MO 平值认购/认沽结算价，
+  IV 由认购与认沽结算价 Black-76 反解后取平均。
 * 杠杆 L = 名义敞口 / 自有资金；未用资金按年化 1.5% 计息。
 * 收益 = 期末权益 / 期初本金 - 1；亏损超过本金按 -100% 计（爆仓）。
 
-自检：本文件的期货/期权结算价与 ATM IV 由 _iv_by_expiry.py 从
-http://www.cffex.com.cn/sj/historysj/202611/zip/202611.zip 提取。
+数据源：中金所官方月度归档 zip，复用 隐含波动率/fetch_iv.py 的下载与解析。
 """
 import csv
+import importlib.util
 import json
 import math
 import os
+from datetime import datetime
+
+import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
 
-BASE_DATE = "2026-11-24"
-S0 = 5799.01
 R = 0.015
 FUT_MARGIN = 0.12
 PUT_MARGIN = 0.15
 LEVERS = [0.5, 1, 1.5, 2, 2.5, 3]
 MULT_IM, MULT_MO = 200, 100
 
-# 实际在挂到期月（2026-11-24 中金所结算价）
-EXPIRIES = [
-    # key, 到期日, 合约, 剩余自然日, IM结算, K, ATM IV, 认购结算, 认沽结算
-    ("2612", "2026-12-18", "IM2612 / MO2612", 24, 5730.2, 5700, 37.60, 235.2, 206.2),
-    ("2701", "2027-01-15", "IM2701 / MO2701", 52, 5675.0, 5700, 36.03, 296.2, 315.2),
-    ("2703", "2027-03-19", "IM2703 / MO2703", 115, 5572.0, 5600, 33.39, 401.6, 417.8),
-    ("2706", "2027-06-18", "IM2706 / MO2706", 206, 5404.4, 5400, 31.19, 519.6, 497.0),
-]
+# 以下由 load_latest_market() 在 main() 开头填充
+BASE_DATE = ""
+S0 = 0.0
+EXPIRIES = []
+PRICE_MIN = 0
+PRICE_MAX = 0
+LEVELS = []
 
-# 点位区间：0.4 倍向下、2.5 倍向上取整到 500 的整数倍
-PRICE_MIN = int(math.floor(S0 * 0.4 / 500.0) * 500)
-PRICE_MAX = int(math.ceil(S0 * 2.5 / 500.0) * 500)
-LEVELS = list(range(PRICE_MIN, PRICE_MAX + 1, 500))
+
+def _load_fetch_iv():
+    path = os.path.join(ROOT, "隐含波动率", "fetch_iv.py")
+    spec = importlib.util.spec_from_file_location("fetch_iv", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _load_spot():
+    """000852.SH 收盘价，返回 {date: close}。"""
+    raw = pd.read_excel(os.path.join(ROOT, "data", "指数行情序列.xlsx"), sheet_name="000852.SH")
+    d = pd.to_datetime(raw["Unnamed: 0"], errors="coerce")
+    close = pd.to_numeric(raw["CLOSE"], errors="coerce")
+    out = {}
+    for dd, c in zip(d, close):
+        if pd.notna(dd) and pd.notna(c):
+            out[dd.date()] = float(c)
+    return out
+
+
+def _recent_months(n=4):
+    now = datetime.now()
+    y, m = now.year, now.month
+    out = []
+    for _ in range(n):
+        out.append((y, m))
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    return out
+
+
+def load_latest_market():
+    """返回 (trade_date, S0, EXPIRIES)；找不到可用数据时抛 RuntimeError。"""
+    global BASE_DATE, S0, EXPIRIES, PRICE_MIN, PRICE_MAX, LEVELS
+    fiv = _load_fetch_iv()
+    spot = _load_spot()
+    if not spot:
+        raise RuntimeError("指数行情序列.xlsx 中没有 000852.SH 收盘价")
+
+    trade_date, day_df = None, None
+    for y, m in _recent_months(4):
+        rows = fiv._load_month(y, m)
+        if not rows:
+            continue
+        for d, df in sorted(rows, key=lambda x: x[0], reverse=True):
+            if d not in spot:
+                continue
+            # 只取同时有 IM 期货结算价的日期
+            has_im = any(fiv.IM_PAT.match(str(c)) and pd.notna(s) for c, s in zip(df["code"], df["settle"]))
+            if has_im:
+                trade_date, day_df = d, df
+                break
+        if trade_date is not None:
+            break
+    if trade_date is None:
+        raise RuntimeError("中金所归档中未找到与指数收盘匹配的交易日")
+
+    S0 = float(spot[trade_date])
+    BASE_DATE = trade_date.isoformat()
+
+    im = {}
+    for code, settle in zip(day_df["code"], day_df["settle"]):
+        if pd.isna(settle) or settle <= 0:
+            continue
+        mt = fiv.IM_PAT.match(str(code).strip())
+        if mt:
+            im[(2000 + int(mt.group(1)), int(mt.group(2)))] = float(settle)
+
+    opts = {}
+    for code, settle in zip(day_df["code"], day_df["settle"]):
+        if pd.isna(settle) or settle <= 0:
+            continue
+        mt = fiv.MO_PAT.match(str(code).strip())
+        if not mt:
+            continue
+        ym = (2000 + int(mt.group(1)), int(mt.group(2)))
+        opts.setdefault(ym, {})[(int(mt.group(4)), mt.group(3) == "C")] = float(settle)
+
+    exps = []
+    for (y, m), F in im.items():
+        exp = fiv._third_friday(y, m)
+        dte = (exp - trade_date).days
+        if dte < 1 or (y, m) not in opts:
+            continue
+        om = opts[(y, m)]
+        K0 = int(round(F / 100.0) * 100)
+        if (K0, True) in om and (K0, False) in om:
+            K = K0
+        else:
+            cands = sorted({k for (k, c) in om if (k, True) in om and (k, False) in om},
+                           key=lambda k: abs(k - F))
+            if not cands:
+                continue
+            K = cands[0]
+        C0, P0 = om[(K, True)], om[(K, False)]
+        T = dte / 365.0
+        ivs = [v for v in (fiv.implied_vol(F, K, T, R, C0, True),
+                           fiv.implied_vol(F, K, T, R, P0, False)) if v]
+        if not ivs:
+            continue
+        iv = sum(ivs) / len(ivs) * 100.0
+        key = "%02d%02d" % (y % 100, m)
+        exps.append((exp, key, exp.isoformat(), "IM%s / MO%s" % (key, key), dte,
+                     round(F, 1), K, round(iv, 2), round(C0, 1), round(P0, 1)))
+    if not exps:
+        raise RuntimeError("最新交易日 %s 没有可配对的 IM/MO 合约" % BASE_DATE)
+
+    exps.sort(key=lambda x: x[0])
+    EXPIRIES = [e[1:] for e in exps]
+
+    PRICE_MIN = int(math.floor(S0 * 0.4 / 500.0) * 500)
+    PRICE_MAX = int(math.ceil(S0 * 2.5 / 500.0) * 500)
+    LEVELS = list(range(PRICE_MIN, PRICE_MAX + 1, 500))
+    return trade_date, S0, EXPIRIES
 
 
 def ncdf(x):
@@ -162,6 +273,8 @@ def make_combos(F, K, C0, P0, T):
 
 
 def main():
+    load_latest_market()
+
     data = {
         "base_date": BASE_DATE,
         "params": {
@@ -258,7 +371,8 @@ def main():
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
         f.write(";\n")
 
-    print("现指 %.2f  点位区间 %d ~ %d（%d 档）" % (S0, PRICE_MIN, PRICE_MAX, len(LEVELS)))
+    print("数据基准日 %s  现指 %.2f  点位区间 %d ~ %d（%d 档）"
+          % (BASE_DATE, S0, PRICE_MIN, PRICE_MAX, len(LEVELS)))
     for e in data["expiries"]:
         print("\n%s %s（%d天, T=%.3f） F=%.1f K=%d IV=%.2f%% C=%.1f P=%.1f"
               % (e["key"], e["label"], e["days"], e["T"], e["F"], e["K"], e["iv"], e["call0"], e["put0"]))

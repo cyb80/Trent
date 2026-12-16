@@ -159,15 +159,15 @@
 <main class="container">
   <div class="page-title">
     <h2>几种做多方式比较：股指期货 / 买入认购 / 卖出认沽</h2>
-    <p>假设判断中证1000处于相对低位，持有至所选到期日；在26种到期点位与5档名义杠杆下，比较三种做多方式的收益、盈亏平衡与爆仓风险</p>
+    <p>假设判断中证1000处于相对低位，持有至所选到期日；在<span id="dynCounts">—</span>下，比较三种做多方式的收益、盈亏平衡与爆仓风险</p>
   </div>
 
   <div class="note-box">
     <b>统一口径：</b>杠杆率 = 名义敞口 ÷ 自有资金（0.5倍 = 半仓名义，1倍 = 名义与本金等额，3倍 = 三倍名义）。
     单策略表中 2× 指<b>该方式</b>的名义敞口为本金2倍；组合表中 2× 指<b>期货、期权各自2倍</b>，合计总名义为4倍本金（详见组合板块说明）。
     收益率为「期末权益 / 期初本金 − 1」，已计入未占用资金按 1.5% 年化计息；亏损超过本金按 −100% 计（爆仓）。
-    到期日可选当前实际在挂的 4 个 IM/MO 到期月：<b>2026-12-18 / 2027-01-15 / 2027-03-19 / 2027-06-18</b>；
-    期权取各月最接近期货结算价的 100 点整数倍行权价。数据基准日 <b>2026-11-24</b>。
+    到期日可选当前实际在挂的 <b id="dynExpCount">—</b> 个 IM/MO 到期月：<b id="dynExpiries">—</b>；
+    期权取各月最接近期货结算价的 100 点整数倍行权价。数据基准日 <b id="dynBaseDate">—</b>（每日收盘后自动更新）。
   </div>
 
   <div class="stat-grid" id="statGrid"></div>
@@ -200,13 +200,13 @@
         <ul>
           <li>风险锁定：最大亏损=权利金，0.5~3倍名义下约亏本金 <b id="card-call-ml">—</b></li>
           <li>凸性收益：大涨时加速；不缴保证金、不会被强平</li>
-          <li>小资金表达大弹性：名义/权利金约 11~25 倍“资金杠杆”</li>
+          <li>小资金表达大弹性：名义/权利金约 <b id="dynCallLev">—</b> 倍“资金杠杆”</li>
         </ul>
         <h4>劣势</h4>
         <ul>
           <li>时间价值损耗，距离到期越近 theta 衰减越快</li>
-          <li>各月ATM IV 31.2%~37.6%，近月处于2022年以来高位，权利金偏贵</li>
-          <li>盈亏平衡约 <b id="card-call-be">—</b>，需上涨约2.4%~3.7%才回本；MO流动性弱于IM</li>
+          <li>各月ATM IV <b id="dynIvRange">—</b>，IV 越高权利金越贵</li>
+          <li>盈亏平衡约 <b id="card-call-be">—</b>，需上涨约 <b id="dynCallBePct">—</b> 才回本；MO流动性弱于IM</li>
         </ul>
         <div class="fit"><b>适合：</b>怕大跌、想博大涨弹性、愿意用轻仓买保险</div>
       </div>
@@ -216,8 +216,8 @@
         <div class="struct">收取权利金、缴保证金，行权价取各月平值</div>
         <h4>优势</h4>
         <ul>
-          <li>稳定收租：到期收权利金约 206~520 点（名义的3.6%~9.0%），高IV时卖方占优</li>
-          <li>安全垫厚：盈亏平衡约 <b id="card-put-be">—</b>（3倍口径），较现指低约5%~16%</li>
+          <li>稳定收租：到期收权利金约 <b id="dynPutPrem">—</b>，高IV时卖方占优</li>
+          <li>安全垫厚：盈亏平衡约 <b id="card-put-be">—</b>（3倍口径），较现指低约 <b id="dynPutBeDisc">—</b></li>
           <li>震荡/温和上涨都能赚；本质是“打折接货”，适合本就计划低位加仓</li>
         </ul>
         <h4>劣势</h4>
@@ -240,7 +240,7 @@
     </div>
     <div class="src-line">
       注：表中为持有到所选到期日、按结算价一次性结算的收益率；“爆仓”表示亏损超过本金，按 −100% 计（实际会被盘中强平，亏损可能小于理论值）。
-      现指 5799 点位于 5500 与 6000 两档之间；到期时点位区间 2000~14500，共 26 档。
+      <span id="dynSpotNote">—</span>
     </div>
     <div id="retChart" class="chart-container" style="margin-top:18px;"></div>
   </section>
@@ -262,7 +262,7 @@
       <table class="cmp-table" id="ivTable"></table>
     </div>
     <div class="src-line">
-      各到期月ATM IV：37.60% / 36.03% / 33.39% / 31.19%（2026-11-24）；表中为 Black-76 理论值，实际收益矩阵采用当日结算权利金。
+      各到期月ATM IV：<b id="dynIvList">—</b>；表中为 Black-76 理论值，实际收益矩阵采用当日结算权利金。
       IV越高，买认购越贵、卖认沽越划算——这是选择哪种方式的重要变量。
     </div>
   </section>
@@ -302,9 +302,9 @@
   </section>
 
   <section class="chart-card" style="margin-top:18px;">
-    <h3>历史回测：IM/MO 上市以来（2022-07 ~ 2026-11）</h3>
+    <h3>历史回测：IM/MO 上市以来（<span id="btRangeShort">—</span>）</h3>
     <p class="bt-note">
-      覆盖 IM/MO 全部可交易历史：<b>52 个月度周期，约 4.3 年</b>（2022-07-22 ~ 2026-11-20）；再往前没有中证1000股指期货/期权，
+      覆盖 IM/MO 全部可交易历史：<b><span id="btCycles">—</span> 个月度周期，约 <span id="btYears">—</span> 年</b>（<span id="btSpan">—</span>）；再往前没有中证1000股指期货/期权，
       这是实际衍生品数据能覆盖的最长区间。每月到期日收盘滚动：以当日指数收盘、当月 IM 期货价、ATM IV 定价平值期权，
       持有到下一到期日，按指数收盘现金结算。期权为 Black-76 理论价（非实际成交），未计手续费/冲击/价差；
       期货保证金12%、卖权15%，闲余资金1.5%年化；逐月复利，亏损超本金按爆仓归零。
@@ -327,8 +327,8 @@
     <p class="bt-note">
       前面的组合回测里期货与期权都按月换月，等于每月重付一次保费。这里把<b>期权腿</b>改成“远月买一次、持有多个月”：
       期货腿仍是最近月 IM 按月到期日滚动，期权腿买入平值认沽后一直持有到到期，到期结算当天再买下一份。
-      期权价格取中金所 MO <b>实际结算价</b>（2022-07 起按月归档，共 54 个月、9.2 万条认沽结算记录），不再是 Black-76 理论价；
-      行权价取最接近该到期月远期（当日 IM 各月份收盘插值）的 100 点整数倍。区间 2022-07-22 ~ 2026-11-20，52 个月度周期。
+      期权价格取中金所 MO <b>实际结算价</b>（<span id="foStartNote">—</span> 起按月归档，每日自动增量更新），不再是 Black-76 理论价；
+      行权价取最接近该到期月远期（当日 IM 各月份收盘插值）的 100 点整数倍。区间 <span id="foRange">—</span>，<span id="foCycles">—</span> 个月度周期。
     </p>
     <div class="bt-legend" id="foLegend"></div>
     <div class="bt-grid" id="foGrid"></div>
@@ -393,26 +393,26 @@
   <section class="chart-card" style="margin-top:18px;">
     <h3>关键假设与局限</h3>
     <ul class="limit-list">
-      <li><b>到期日与价格：</b>到期日为 2026-11-24 实际在挂的 4 个 IM/MO 到期月；期货与期权均按当日中金所结算价买入并持有到期。期权行权价取各月最接近期货结算价的 100 点整数倍（5700 / 5700 / 5600 / 5400）。</li>
-      <li><b>到期时点位：</b>下限取 0.4×现指向下、上限取 2.5×现指向上，各自取整到 500 的整数倍 → 2000~14500，共 26 档，每 500 点一档。</li>
+      <li><b>到期日与价格：</b>到期日为 <span id="dynHdBase">—</span> 实际在挂的 <span id="dynHdCount">—</span> 个 IM/MO 到期月（<span id="dynHdExp">—</span>）；期货与期权均按当日中金所结算价买入并持有到期。期权行权价取各月最接近期货结算价的 100 点整数倍（<span id="dynHdK">—</span>）。</li>
+      <li><b>到期时点位：</b>下限取 0.4×现指向下、上限取 2.5×现指向上，各自取整到 500 的整数倍 → <span id="dynHdLevels">—</span>，每 500 点一档。</li>
       <li><b>保证金与利息：</b>期货按12%、卖沽按15%计保证金；未占用资金按 1.5% 年化计息；实际期货公司会加收保证金。</li>
       <li><b>爆仓口径：</b>按“权益归零”计并封顶 −100%；实际盘中追保/强平会早于零权益点，真实亏损可能小于表中的 −100%。</li>
       <li><b>未计摩擦成本：</b>手续费、冲击成本、期权买卖价差（MO流动性明显弱于IM）、分红与行权价调整均未计入；实际收益会略低。</li>
-      <li><b>杠杆口径：</b>统一按“名义敞口/本金”计量。单策略表中 2× 指该方式名义为本金2倍；组合表中 2× 指期货、期权<b>各自</b>2倍，合计总名义为本金4倍。若把本金全部买认购，资金杠杆约 11~25 倍（随到期日与权利金变化），盈亏会同比例放大；那不是 0.5~3 倍名义敞口的场景。</li>
+      <li><b>杠杆口径：</b>统一按“名义敞口/本金”计量。单策略表中 2× 指该方式名义为本金2倍；组合表中 2× 指期货、期权<b>各自</b>2倍，合计总名义为本金4倍。若把本金全部买认购，资金杠杆约 <span id="dynCallLev2">—</span> 倍（随到期日与权利金变化），盈亏会同比例放大；那不是 0.5~3 倍名义敞口的场景。</li>
       <li><b>情景假设：</b>只给出到期时点位，不考虑路径；若中途先暴跌触发强平、再涨回目标位，实际结果会与表内不同。</li>
       <li>本文为情景测算，不构成投资建议。</li>
     </ul>
   </section>
 
   <div class="src-line">
-    数据：中证1000现指取 2026-11-24 收盘；IM期货、MO期权结算价及各月ATM IV取中金所 2026-11 月度归档（2026-11-24）。
+    数据：中证1000现指取 <span id="dynSrcDate">—</span> 收盘；IM期货、MO期权结算价及各月ATM IV取中金所 <span id="dynSrcMonth">—</span> 月度归档（<span id="dynSrcDate2">—</span>）。本页随 GitHub Actions 每日收盘后自动更新。
     计算脚本：<a href="calc_long_compare.py">calc_long_compare.py</a>；完整明细：<a href="收益率矩阵.csv">收益率矩阵.csv</a>、<a href="组合收益率矩阵.csv">组合收益率矩阵.csv</a>。
   </div>
 </main>
 
 <footer>
   <div class="container">
-    <p>量化择时 · 几种做多方式比较 · 数据基准 2026-11-24</p>
+    <p>量化择时 · 几种做多方式比较 · 数据基准 <span id="dynFooterDate">—</span></p>
   </div>
 </footer>
 
@@ -439,7 +439,7 @@
   // ---------- 顶部指标 ----------
   function renderStats() {
     const stats = [
-      ['中证1000 现指', P.S0.toFixed(2), '2026-11-24 收盘'],
+      ['中证1000 现指', P.S0.toFixed(2), D.base_date + ' 收盘'],
       ['到期时点位范围', fmt0(P.price_min) + ' ~ ' + fmt0(P.price_max), '0.4×~2.5×现指，每500点一档'],
       ['选中到期日', E.label, E.code + '，剩余 ' + E.days + ' 天'],
       ['IM期货结算价', E.F.toFixed(1), '贴水 ' + Math.abs(E.basis_pct).toFixed(2) + '%（年化 ' + Math.abs(E.basis_ann).toFixed(2) + '%）'],
@@ -842,8 +842,8 @@
 
     document.getElementById('conclC').innerHTML =
       `买购最大亏损锁定在 <b>${Math.abs(call.maxloss[L]).toFixed(1)}%</b> 本金；但需要涨过 <b>${fmt0(callBE)} 点</b>才回本。` +
-      `到期低于 <b>${fmt0(X.call_vs_put)} 点</b>时它反而最抗跌；当前平值IV <b>${E.iv.toFixed(2)}%</b>，近月仍处历史高位，` +
-      `权利金偏贵，更稳妥的做法是等IV回落或改用价差组合。`;
+      `到期低于 <b>${fmt0(X.call_vs_put)} 点</b>时它反而最抗跌；当前平值IV <b>${E.iv.toFixed(2)}%</b>，` +
+      `权利金越贵对买方越不利，更稳妥的做法是等IV回落或改用价差组合。`;
 
     document.getElementById('conclOne').innerHTML =
       `<b>一句话选择：</b>判断“低位但不确定节奏” → 卖沽（${curL}倍，${fmt0(putBE)} 点以上）；` +
@@ -1217,7 +1217,59 @@
     renderConclusion();
   }
 
+  // ---------- 随 data.js / 回测自动更新的日期与区间文案 ----------
+  function renderDynamicText() {
+    const set = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+    const base = D.base_date;
+    const baseYM = base.slice(0, 7);
+    set('dynCounts', D.levels.length + '种到期点位与' + D.levers.length + '档名义杠杆');
+    set('dynExpCount', EXP.length);
+    set('dynExpiries', EXP.map(e => e.label).join(' / '));
+    set('dynBaseDate', base);
+    const callLev = EXP.map(e => P.S0 / e.call0);
+    const levTxt = Math.round(Math.min.apply(null, callLev)) + '~' + Math.round(Math.max.apply(null, callLev));
+    set('dynCallLev', levTxt);
+    set('dynCallLev2', levTxt);
+    const ivs = EXP.map(e => e.iv);
+    set('dynIvRange', Math.min.apply(null, ivs).toFixed(1) + '%~' + Math.max.apply(null, ivs).toFixed(1) + '%');
+    set('dynIvList', EXP.map(e => e.iv.toFixed(2) + '%').join(' / ') + '（' + base + '）');
+    const callBEs = [];
+    EXP.forEach(e => D.levers.forEach(L => callBEs.push((e.methods[1].breakeven[String(L)] / P.S0 - 1) * 100)));
+    set('dynCallBePct', Math.min.apply(null, callBEs).toFixed(1) + '%~' + Math.max.apply(null, callBEs).toFixed(1) + '%');
+    const puts = EXP.map(e => e.put0), putPcts = EXP.map(e => e.put_premium_pct);
+    set('dynPutPrem', Math.round(Math.min.apply(null, puts)) + '~' + Math.round(Math.max.apply(null, puts)) +
+      ' 点（名义的 ' + Math.min.apply(null, putPcts).toFixed(1) + '%~' + Math.max.apply(null, putPcts).toFixed(1) + '%）');
+    const putDisc = EXP.map(e => (1 - e.methods[2].breakeven['3'] / P.S0) * 100);
+    set('dynPutBeDisc', Math.min.apply(null, putDisc).toFixed(0) + '%~' + Math.max.apply(null, putDisc).toFixed(0) + '%');
+    const lo = Math.floor(P.S0 / 500) * 500, hi = Math.ceil(P.S0 / 500) * 500;
+    set('dynSpotNote', '现指 ' + fmt0(P.S0) + ' 点位于 ' + fmt0(lo) + ' 与 ' + fmt0(hi) + ' 两档之间；到期时点位区间 ' +
+      fmt0(P.price_min) + '~' + fmt0(P.price_max) + '，共 ' + D.levels.length + ' 档。');
+    set('dynHdBase', base);
+    set('dynHdCount', EXP.length);
+    set('dynHdExp', EXP.map(e => e.label).join(' / '));
+    set('dynHdK', EXP.map(e => e.K).join(' / '));
+    set('dynHdLevels', fmt0(P.price_min) + '~' + fmt0(P.price_max) + '，共 ' + D.levels.length + ' 档');
+    set('dynSrcDate', base);
+    set('dynSrcMonth', baseYM);
+    set('dynSrcDate2', base);
+    set('dynFooterDate', base);
+    if (BT && BT.meta) {
+      const m = BT.meta;
+      set('btRangeShort', String(m.start).slice(0, 7) + ' ~ ' + String(m.end).slice(0, 7));
+      set('btCycles', m.cycles);
+      set('btYears', Number(m.years).toFixed(1));
+      set('btSpan', m.start + ' ~ ' + m.end);
+    }
+    if (FO && FO.meta) {
+      const m = FO.meta;
+      set('foStartNote', String(m.start).slice(0, 7));
+      set('foRange', m.start + ' ~ ' + m.end);
+      set('foCycles', m.cycles);
+    }
+  }
+
   renderCardRanges();
+  renderDynamicText();
   renderAll();
   renderComboAll();
   renderBacktest();
