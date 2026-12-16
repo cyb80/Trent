@@ -386,10 +386,18 @@ def load_futures():
     d['exp'] = d['contract'].astype(str).map(expiry)
     return d.dropna(subset=['exp'])
 
-def _lagged_daily(mser, dates, win=M_WIN, lag_days=45, max_ffill=75, min_periods=24):
-    """月频 → 日频：滚动 z（60期）→ 滞后 lag_days 天 → 前值填充（超过 max_ffill 置空）。"""
+def _lagged_daily(mser, dates, win=M_WIN, lag_days=45, max_ffill=75, min_periods=24, avail_fn=None):
+    """月频 → 日频：滚动 z（60期）→ 映射到实际可得日 → 前值填充（超过 max_ffill 置空）。
+
+    avail_fn: 可选，把观测期标签映射为"实际发布日期"的函数；给出时忽略 lag_days。
+    lag_days=0 表示数据日期当天即已知（供应商时点值），不需要发布滞后。
+    """
     z = _roll_z(mser.astype(float), win, min_periods=min_periods)
-    idx = pd.DatetimeIndex(z.index) + pd.Timedelta(days=lag_days)
+    idx = pd.DatetimeIndex(z.index)
+    if avail_fn is not None:
+        idx = pd.DatetimeIndex([avail_fn(x) for x in idx])
+    else:
+        idx = idx + pd.Timedelta(days=lag_days)
     s = pd.Series(z.values, index=idx).sort_index()
     s = s[~s.index.duplicated(keep='last')].dropna()
     dd = pd.DatetimeIndex(pd.to_datetime(dates))
@@ -525,17 +533,19 @@ def build_features(code, name, product, df, ctx):
         volcols['iv30'] = Z(_daily_ffill(ctx['iv'], dates, 7))
     blocks['vol'] = pd.DataFrame(volcols, index=dates)
 
+    # 估值三列都是供应商按"截至该日已披露财报/当时利率"算出的时点值，
+    # 数据日期本身就是可得日，不做发布滞后（与当日收盘价信号口径一致）
     sb = ctx['sb'].get(SB_NAME[name])
-    sbz = (_lagged_daily(sb, dates, lag_days=45, max_ffill=45)
+    sbz = (_lagged_daily(sb, dates, lag_days=0, max_ffill=45)
            if sb is not None and len(sb) > 24 else pd.Series(np.nan, index=dates))
     pbz = (
-        _lagged_daily(pb.dropna(), dates, win=M_WIN, lag_days=45,
+        _lagged_daily(pb.dropna(), dates, win=M_WIN, lag_days=0,
                       max_ffill=80, min_periods=24)
         if pb.notna().sum() > 24 else pd.Series(np.nan, index=dates)
     )
     pe = pd.Series(np.asarray(d['pe'], dtype=float), index=dates)
-    # PE_TTM 为月频快照（约 260 个观测），按 60 期滚动标准化并滞后发布
-    pez = (_lagged_daily(pe.dropna(), dates, win=M_WIN, lag_days=45, max_ffill=80, min_periods=24)
+    # PE_TTM 为月频时点值（每月一条 + 最新月随行情更新），按 60 期滚动标准化
+    pez = (_lagged_daily(pe.dropna(), dates, win=M_WIN, lag_days=0, max_ffill=80, min_periods=24)
            if pe.notna().sum() > 24 else pd.Series(np.nan, index=dates))
     blocks['valuation'] = pd.DataFrame({'pb': pbz, 'pe': pez, 'spread': sbz}, index=dates)
 
@@ -561,10 +571,17 @@ def build_features(code, name, product, df, ctx):
     mac = ctx['macro']
     macf = {}
     if mac is not None and len(mac):
-        for col, key in (('m1m2', 'm1m2'), ('pmi', 'pmi'), ('ppi_cpi', 'ppa_cpi')):
+        # 宏观指标按实际发布时点滞后（观测期标签为当月1日）：
+        #   PMI 当月最后一天发布；M1/M2、CPI/PPI 次月9~15日发布
+        for col, key, avail in (
+            ('m1m2', 'm1m2', lambda d: d + pd.DateOffset(months=1) + pd.Timedelta(days=14)),
+            ('pmi', 'pmi', lambda d: d + pd.offsets.MonthEnd(0)),
+            ('ppi_cpi', 'ppa_cpi', lambda d: d + pd.DateOffset(months=1) + pd.Timedelta(days=9)),
+        ):
             s = mac[col].dropna()
             if len(s) > 24:
-                macf[key] = _lagged_daily(s, dates, win=M_WIN, lag_days=45, max_ffill=STALE_DAYS['macro'])
+                macf[key] = _lagged_daily(s, dates, win=M_WIN, max_ffill=STALE_DAYS['macro'],
+                                          avail_fn=avail)
     blocks['macro'] = pd.DataFrame(macf, index=dates) if macf else pd.DataFrame(index=dates)
 
     blocks['basis'] = pd.DataFrame({
