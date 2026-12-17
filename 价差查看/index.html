@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>价差查看 - 量化择时</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="style.css">
+<script src="../js/echarts.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1><a href="../index.html">量化择时</a></h1>
+    <nav>
+      <a href="../index.html">首页</a>
+      <a href="../stock_bond.html">股债性价比</a>
+      <a href="../graham.html">格雷厄姆指数</a>
+      <a href="../rsrs.html">RSRS择时</a>
+      <a href="../earn_discount.html">吃贴水</a>
+      <a href="../v6_basis.html">基差轮动</a>
+      <a href="../etf_nt.html">国家队ETF</a>
+      <a href="../历史上的今天/analog.html">历史上的今天</a>
+      <a href="../几种做多方式比较/index.html">做多方式比较</a>
+      <a href="index.html" class="active">价差查看</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-title">
+    <h2>价差查看</h2>
+    <p>输入任意两个标的，查看 A − B 的价差走势；支持 A 股 / ETF / 指数 / 股指期货，可选日线与 1 / 5 / 10 / 30 / 60 分钟线</p>
+  </div>
+
+  <section class="control-card">
+    <div class="symbol-row">
+      <div class="symbol-field">
+        <label for="inputA">标的 A（被减数）</label>
+        <div class="symbol-input-wrap">
+          <input id="inputA" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="输入代码 / 名称 / 拼音，如 600519、沪深300、IC2612">
+          <div class="suggest-list" id="suggestA"></div>
+        </div>
+        <div class="symbol-tag" id="tagA">未选择</div>
+      </div>
+
+      <div class="minus-sign">−</div>
+
+      <div class="symbol-field">
+        <label for="inputB">标的 B（减数）</label>
+        <div class="symbol-input-wrap">
+          <input id="inputB" type="text" autocomplete="off" spellcheck="false"
+                 placeholder="输入代码 / 名称 / 拼音，如 510300、创业板ETF、IM2612">
+          <div class="suggest-list" id="suggestB"></div>
+        </div>
+        <div class="symbol-tag" id="tagB">未选择</div>
+      </div>
+
+      <div class="calc-btn-wrap">
+        <button id="calcBtn" class="primary-btn" type="button">计算价差</button>
+      </div>
+    </div>
+
+    <div class="interval-row">
+      <span class="row-label">周期</span>
+      <div class="pill-group" id="intervalTabs">
+        <button type="button" class="pill on" data-interval="day">日线</button>
+        <button type="button" class="pill" data-interval="1m">1分钟线</button>
+        <button type="button" class="pill" data-interval="5m">5分钟线</button>
+        <button type="button" class="pill" data-interval="10m">10分钟线</button>
+        <button type="button" class="pill" data-interval="30m">30分钟线</button>
+        <button type="button" class="pill" data-interval="60m">60分钟线</button>
+      </div>
+
+      <span class="row-label" style="margin-left:14px;">示例</span>
+      <div class="example-group" id="exampleBtns"></div>
+
+      <button id="refreshBtn" class="ghost-btn" type="button">刷新数据</button>
+    </div>
+
+    <div class="hint-line">
+      提示：股票 / ETF 使用前复权价格，指数与期货为原始价格；两个标的按相同时间点对齐后相减。
+      1 分钟线：股票 / ETF / 指数取同花顺约 2 个月历史并合并东方财富最新数据，期货取东方财富 / 新浪近 5 个交易日；
+      5 / 10 / 30 / 60 分钟线约 20~40 个交易日（10 分钟线由 5 分钟线合并生成）；
+      东方财富接口不可用时会自动切换备用数据源（新浪 / 腾讯）。
+      输入代码或名称后，从下拉列表中选择即可（支持键盘 ↑↓ 与回车）。
+    </div>
+  </section>
+
+  <div id="statusBar" class="status-bar">请选择两个标的</div>
+
+  <div class="stat-grid" id="statGrid"></div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <h3>价差走势（A − B）<small id="spreadSub"></small></h3>
+      <div id="chartSpread" class="chart-container"></div>
+    </div>
+    <div class="chart-card">
+      <h3>两标的价格对比<small id="priceSub"></small></h3>
+      <div id="chartPrice" class="chart-container"></div>
+    </div>
+  </div>
+
+  <div class="data-source" id="dataSource"></div>
+</main>
+
+<footer>
+  <p>数据来源：日线与 5 / 10 / 30 / 60 分钟线优先使用东方财富，备用为腾讯（日线）与新浪（分钟线）；1 分钟线历史来自同花顺（股票 / ETF / 指数，约 2 个月）并合并东方财富最新数据，期货 1 分钟线来自东方财富 / 新浪（近 5 个交易日）；代码联想来自腾讯行情与本地期货合约规则。价差 = 标的 A 价格 − 标的 B 价格。</p>
+  <p>仅供参考，不构成投资建议。</p>
+</footer>
+
+<script src="spread.js?v=20261217c"></script>
+</body>
+</html>
