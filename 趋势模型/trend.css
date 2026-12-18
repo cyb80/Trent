@@ -1,0 +1,280 @@
+/* 趋势模型页面样式 */
+.page-title { padding-bottom: 12px; }
+
+.model-banner {
+  background: #fff;
+  border-left: 4px solid #3949ab;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  font-size: 0.86rem;
+  color: #555;
+  line-height: 1.75;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+}
+.model-banner b { color: #1a237e; }
+.model-banner .banner-row { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.model-banner .formula {
+  font-family: "Cambria Math", Georgia, "Times New Roman", serif;
+  color: #1a237e;
+  font-size: 0.92rem;
+  background: #f3f5fb;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.model-banner .warn { color: #9e6a00; }
+
+.quadrant-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: #666;
+}
+.quadrant-legend span.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+.dot-main { background: #e53935; }
+.dot-diverge { background: #fb8c00; }
+.dot-brew { background: #1e88e5; }
+.dot-down { background: #43a047; }
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.summary-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px 16px 14px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  border-top: 3px solid #ccc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.summary-card[data-regime="主升期"] { border-top-color: #e53935; }
+.summary-card[data-regime="分歧期"] { border-top-color: #fb8c00; }
+.summary-card[data-regime="蓄势期"] { border-top-color: #1e88e5; }
+.summary-card[data-regime="下行期"] { border-top-color: #43a047; }
+
+.summary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.summary-head .name { font-size: 1.02rem; font-weight: 600; color: #1a237e; }
+.summary-head .code { font-size: 0.72rem; color: #aaa; margin-left: 4px; font-weight: 400; }
+
+.regime-pill {
+  display: inline-block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #fff;
+  padding: 2px 9px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.regime-pill.主升期 { background: #e53935; }
+.regime-pill.分歧期 { background: #fb8c00; }
+.regime-pill.蓄势期 { background: #1e88e5; }
+.regime-pill.下行期 { background: #43a047; }
+.regime-pill.none { background: #bdbdbd; }
+
+.metric-row {
+  display: flex;
+  gap: 10px;
+}
+.metric-box {
+  flex: 1;
+  background: #f7f8fc;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.metric-box .label { font-size: 0.72rem; color: #888; }
+.metric-box .value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.metric-box .value.pos { color: #e53935; }
+.metric-box .value.neg { color: #2e7d32; }
+.metric-box .value.flat { color: #757575; }
+
+.summary-meta {
+  font-size: 0.76rem;
+  color: #777;
+  line-height: 1.6;
+}
+.summary-meta b { color: #444; font-weight: 600; }
+
+.rank-bars { display: flex; flex-direction: column; gap: 5px; }
+.rank-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.73rem;
+  color: #777;
+}
+.rank-bar-row .bar-label { width: 64px; flex-shrink: 0; }
+.rank-bar-track {
+  flex: 1;
+  height: 6px;
+  background: #eceff5;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.rank-bar-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+.rank-bar-fill.trend { background: #5c6bc0; }
+.rank-bar-fill.rotation { background: #ef9a9a; }
+.rank-bar-row .bar-val { width: 38px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+
+.estimate-line {
+  font-size: 0.73rem;
+  color: #8d6e63;
+  background: #fff8e1;
+  border-radius: 6px;
+  padding: 5px 8px;
+  line-height: 1.5;
+}
+
+.table-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px 18px 12px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  margin-bottom: 24px;
+  overflow-x: auto;
+}
+.table-card h3 {
+  font-size: 1rem;
+  color: #1a237e;
+  margin-bottom: 10px;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+.data-table th, .data-table td {
+  padding: 7px 8px;
+  text-align: center;
+  border-bottom: 1px solid #f0f0f0;
+}
+.data-table th {
+  background: #f5f6fa;
+  color: #444;
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+.data-table td.num { font-variant-numeric: tabular-nums; }
+.data-table .pos { color: #e53935; }
+.data-table .neg { color: #2e7d32; }
+.data-table td.left { text-align: left; font-weight: 600; color: #1a237e; }
+
+.chart-card .sub-note {
+  font-size: 0.76rem;
+  color: #999;
+  padding: 0 4px 4px;
+  line-height: 1.6;
+}
+.chart-container.trend-chart { height: 640px; }
+
+.rotation-card .chart-container { height: 360px; }
+
+.stats-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 10px;
+}
+.stats-head h3 { margin-bottom: 0; }
+.horizon-tabs { display: inline-flex; gap: 6px; }
+.horizon-tabs button {
+  border: 1px solid #d5d9e8;
+  background: #fff;
+  color: #555;
+  border-radius: 6px;
+  padding: 4px 12px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.horizon-tabs button:hover { border-color: #3949ab; color: #1a237e; }
+.horizon-tabs button.active { background: #1a237e; border-color: #1a237e; color: #fff; }
+.stats-table { min-width: 920px; }
+.stats-table tr.group-start td { border-top: 2px solid #e6e9f2; }
+.stats-table tbody tr:first-child td { border-top: none; }
+.stats-table td.left { vertical-align: middle; }
+.stats-table td.pos-cell { vertical-align: middle; font-weight: 600; color: #333; white-space: nowrap; }
+.stats-table tr.low-sample td.num { opacity: 0.55; }
+.stats-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 10px; }
+.control-label { font-size: 0.78rem; color: #777; }
+.stats-note { padding: 10px 2px 2px; }
+.stats-observations {
+  margin-top: 10px;
+  background: #f7f8fc;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 0.8rem;
+  color: #555;
+  line-height: 1.7;
+}
+.stats-observations b { color: #1a237e; }
+.stats-observations ul { margin: 4px 0 0 18px; }
+.stats-observations li { margin: 2px 0; }
+
+.verify-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 18px 20px 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  margin-bottom: 28px;
+  line-height: 1.8;
+  font-size: 0.85rem;
+  color: #555;
+}
+.verify-card h3 {
+  font-size: 1rem;
+  color: #1a237e;
+  margin-bottom: 8px;
+}
+.verify-card .ok-tag {
+  display: inline-block;
+  background: #e8f5e9;
+  color: #2e7d32;
+  border: 1px solid #c5e1a5;
+  border-radius: 6px;
+  padding: 1px 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  margin-left: 6px;
+}
+.verify-card ul { margin: 6px 0 8px 18px; }
+.verify-card li { margin: 2px 0; }
+.verify-table { margin-top: 8px; max-width: 520px; }
+
+.data-source { line-height: 1.8; }
+
+@media (max-width: 1280px) {
+  .summary-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 980px) {
+  .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .summary-grid { grid-template-columns: 1fr; }
+  .chart-container.trend-chart { height: 560px; }
+}

@@ -65,6 +65,15 @@ jobs:
       - name: 生成MA200回测曲线(动态延伸)
         run: python scripts/gen_ma200_backtest.py
 
+      # 趋势模型/fetch_trend.py：中证全指(腾讯/中证官网) + 申万一级行业(申万宏源) + xlsx 宽基收盘 → 趋势模型/data/trend_data.js
+      # analyze_trend.py 随后生成四象限后 1/3/6 个月收益统计 → 趋势模型/data/quadrant_stats.js
+      # 外部源间歇性拦截时沿用仓库内已有数据, 不阻断部署
+      - name: 更新趋势模型数据与四象限统计
+        continue-on-error: true
+        run: |
+          python "趋势模型/fetch_trend.py"
+          python "趋势模型/analyze_trend.py"
+
       # fetch_v6_futures.py：中金所月度归档 → IH/IF/IC/IM 全部月份合约日收盘（增量）。
       # 数据源对海外IP可能间歇性拦截, 失败时继续使用仓库内已有 csv, 不阻断部署。
       - name: 更新V6股指期货全月份合约数据
@@ -128,6 +137,7 @@ jobs:
           git add "隐含波动率/iv_history.csv"
           git add "历史上的今天/"
           git add "几种做多方式比较/"
+          git add "趋势模型/"
           git diff --cached --quiet || git commit -m "chore: 每日数据更新 $(TZ='Asia/Shanghai' date +'%Y-%m-%d %H:%M') [skip ci]"
           git push
         env:
@@ -142,6 +152,7 @@ jobs:
           cp data/*.js data/*.json pages-artifact/data/
           cp -r "历史上的今天" pages-artifact/
           cp -r "几种做多方式比较" pages-artifact/
+          cp -r "趋势模型" pages-artifact/
 
       - name: 上传 Pages 产物
         id: upload
@@ -212,6 +223,7 @@ jobs:
           cp data/*.js data/*.json pages-artifact/data/
           cp -r "历史上的今天" pages-artifact/
           cp -r "几种做多方式比较" pages-artifact/
+          cp -r "趋势模型" pages-artifact/
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@v3

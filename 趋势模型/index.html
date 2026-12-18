@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>趋势模型 - 量化择时</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="trend.css">
+<script src="../js/echarts.min.js"></script>
+</head>
+<body>
+<header>
+  <div class="container">
+    <h1><a href="../index.html">量化择时</a></h1>
+    <nav>
+      <a href="../index.html">首页</a>
+      <a href="../stock_bond.html">股债性价比</a>
+      <a href="../graham.html">格雷厄姆指数</a>
+      <a href="../rsrs.html">RSRS择时</a>
+      <a href="../earn_discount.html">吃贴水</a>
+      <a href="../v6_basis.html">基差轮动</a>
+      <a href="../etf_nt.html">国家队ETF</a>
+      <a href="../历史上的今天/analog.html">历史上的今天</a>
+      <a href="../几种做多方式比较/index.html">做多方式比较</a>
+      <a href="../价差查看/index.html">价差查看</a>
+      <a href="index.html" class="active">趋势模型</a>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+  <div class="page-title">
+    <h2>趋势模型</h2>
+    <p>中金公司 2027 年度展望 · 经行业轮动速度修正的权益市场周期模型（趋势强弱 T / 边际变化 Delta）｜上证50 · 沪深300 · 中证500 · 中证1000 · 中证全指</p>
+  </div>
+
+  <div class="model-banner">
+    <div class="banner-row">
+      <span><b>趋势强弱：</b><span class="formula">T = 2 × (rank_trend − 0.5) × (1 − rank_rotation)</span></span>
+      <span><b>趋势变化：</b><span class="formula">Delta = mean(T, 近3个月) − mean(T, 近12个月)</span></span>
+    </div>
+    <div class="banner-row" style="margin-top:4px;">
+      <span><b>趋势分位 rank_trend：</b>月度 3 月均线 / 12 月均线 − 1，过去 60 个月滚动分位数（最少 24 个月）</span>
+      <span><b>轮动分位 rank_rotation：</b>一级行业月度收益排名变化的绝对值之和 → 36 个月滚动均值 → 过去 60 个月滚动分位数</span>
+    </div>
+    <div class="quadrant-legend">
+      <span><span class="dot dot-main"></span>主升期 T&gt;0, Delta&gt;0</span>
+      <span><span class="dot dot-diverge"></span>分歧期 T&gt;0, Delta≤0</span>
+      <span><span class="dot dot-brew"></span>蓄势期 T≤0, Delta&gt;0</span>
+      <span><span class="dot dot-down"></span>下行期 T≤0, Delta≤0</span>
+      <span class="warn">注：官方信号按月收盘更新；当月估算使用最新交易日收盘与当月截至最新交易日的行业数据，月初噪声较大。</span>
+    </div>
+  </div>
+
+  <div id="data-status"></div>
+
+  <section id="summary-grid" class="summary-grid"></section>
+
+  <section class="table-card">
+    <h3>最新月度指标一览（含中证全指） <span id="table-month" style="font-size:0.78rem;color:#999;font-weight:400;"></span></h3>
+    <div id="summary-table"></div>
+  </section>
+
+  <div id="charts" class="charts-grid"></div>
+
+  <section class="chart-card rotation-card">
+    <h3>行业轮动速度与轮动分位（rank_rotation）</h3>
+    <div id="rotation-chart" class="chart-container"></div>
+    <div class="sub-note">
+      柱：月度行业收益排名变化绝对值之和；线：36 个月滚动均值（左轴）；右轴：过去 60 个月滚动分位数 rank_rotation。
+      轮动越快，rank_rotation 越高，(1 − rank_rotation) 对趋势信号的折扣越大。
+    </div>
+  </section>
+
+  <section class="table-card stats-card" id="quadrant-stats-section">
+    <div class="stats-head">
+      <h3>四象限后 1 / 3 / 6 个月收益统计</h3>
+      <div class="horizon-tabs" id="horizon-tabs">
+        <button type="button" data-horizon="1">1个月</button>
+        <button type="button" data-horizon="3" class="active">3个月</button>
+        <button type="button" data-horizon="6">6个月</button>
+      </div>
+    </div>
+    <div id="quadrant-stats-table"></div>
+    <div class="sub-note stats-note">
+      口径：以每月末官方 T / Delta 判定象限，统计其后 1 / 3 / 6 个月的指数收益（信号月末收盘至期末收盘，不计交易费用）；
+      最大回撤基于日线收盘计算、包含起点；样本区间见「样本数」悬停提示。仅作历史统计，不代表未来。
+    </div>
+    <div class="stats-observations">
+      <b>数据观察：</b>
+      <ul>
+        <li><b>主升期</b>：各指数后 3 / 6 个月平均收益均为正，是主要收益来源；但最差收益与区间最大回撤较大，阶段末端仍需控制风险。</li>
+        <li><b>蓄势期</b>：后 3 / 6 个月胜率普遍偏低、中位数多为负，中证1000 等小盘指数最弱，历史上不支持在蓄势期加仓。</li>
+        <li><b>下行期</b>：并非一致下跌，后 3 / 6 个月平均收益多数为正，但波动与回撤仍大；简单空仓会同时放弃大跌后的反弹。</li>
+        <li><b>分歧期</b>：样本月数较少（约 9~17 个月），各指数方向不一致、负收益时平均跌幅较大，结论稳定性不足。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="table-card stats-card" id="topbot-stats-section">
+    <div class="stats-head">
+      <h3>顶底位置 × 四象限后 1 / 3 / 6 个月收益统计</h3>
+      <div class="horizon-tabs" id="topbot-horizon-tabs">
+        <button type="button" data-horizon="1">1个月</button>
+        <button type="button" data-horizon="3" class="active">3个月</button>
+        <button type="button" data-horizon="6">6个月</button>
+      </div>
+    </div>
+    <div class="stats-controls">
+      <span class="control-label">指数</span>
+      <div class="horizon-tabs" id="topbot-index-tabs">
+        <button type="button" data-index="上证50" class="active">上证50</button>
+        <button type="button" data-index="沪深300">沪深300</button>
+        <button type="button" data-index="中证500">中证500</button>
+        <button type="button" data-index="中证1000">中证1000</button>
+        <button type="button" data-index="中证全指">中证全指</button>
+      </div>
+    </div>
+    <div id="topbot-stats-table"></div>
+    <div class="sub-note stats-note">
+      位置定义（S）：各指数收盘价的 60 个月滚动分位（最少 24 个月有效值）——S ≥ 0.7 为顶部，S ≤ 0.3 为底部，0.3 &lt; S &lt; 0.7 为中部。
+      表内按「位置 × 月度象限」交叉统计后续收益，收益与回撤口径同上；样本数 &lt; 10 的组合灰色显示，仅供参考。
+    </div>
+    <div class="stats-observations">
+      <b>数据观察：</b>
+      <ul>
+        <li><b>顶部区域整体偏弱</b>：顶部 × 分歧期、顶部 × 下行期后 3 / 6 个月平均收益多为负；顶部 × 主升期在前 3 个月尚可，但 6 个月在上证50、沪深300、中证全指转弱，高位追涨性价比下降。</li>
+        <li><b>底部区域相对占优</b>：底部 × 下行期后 3 / 6 个月平均收益全部为正且胜率较高；底部 × 主升期 6 个月表现也较好，但部分组合样本较少。</li>
+        <li><b>中部区域</b>：中部 × 主升期、中部 × 下行期整体不弱；中部 × 蓄势期仍偏弱，延续了「蓄势期不宜加仓」的特征。</li>
+        <li><b>样本稀疏提示</b>：顶部 × 蓄势期、中部/底部 × 分歧期等组合只有 0~4 个月样本（按指数不同），统计结果波动很大，不宜据此下结论。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="verify-card">
+    <h3>模型核实说明 <span class="ok-tag">关键状态与报告一致</span></h3>
+    <p>
+      中金公司 2027 年度展望（《向宽而生，待势而动》，2026-12-07）原文披露：基于经行业轮动速度修正的权益市场周期模型（趋势强弱 T 与边际变化 Delta），
+      <b>市场自 2026 年 8 月底起转入下行期（T&lt;0, Delta&lt;0）</b>。按本页公式用中证全指数据复算，T 在 2026-08 转负、Delta 同步为负，此后持续处于下行期，方向与切换时点均与报告描述一致。
+    </p>
+    <ul>
+      <li><b>已证实部分：</b>模型名称、T / Delta 两个指标、T&lt;0 且 Delta&lt;0 对应下行期、以及 2026-08 的周期切换；行业轮动速度采用"月度行业收益排名变化绝对值之和 → 长期滚动均值"的中金公开口径。</li>
+      <li><b>代理与假设：</b>中金原文使用中信一级 30 个行业。本页 2014-04 起使用申万一级 28 个可比行业（剔除 2021 年底新增分类），更早历史使用 16 个长历史行业并按行业数量级折算，以尽量延长数据区间；滚动分位采用经验分布分位数（count≤x / N）。报告未公开完整计算细节，绝对数值可能有小幅差异，但趋势方向一致。</li>
+      <li><b>指数口径：</b>原模型以中证全指为市场指数。本页对四个宽基指数分别用其自身收盘价计算 3 月 / 12 月均线偏离与 rank_trend，rank_rotation 为全市场共用值。</li>
+      <li><b>边界情况：</b>当 rank_rotation = 1 时，1 − rank_rotation = 0，T 会等于 0；这是公式本身的结果。</li>
+    </ul>
+    <div id="verify-table" class="verify-table"></div>
+  </section>
+
+  <div id="data-source" class="data-source"></div>
+</main>
+
+<footer>
+  <p>模型来源：中金公司 2027 年度展望《向宽而生，待势而动》；行业轮动口径参考中金 2026 年度展望《随“集”应变》</p>
+  <p>数据：中证全指（腾讯行情）、申万一级行业（申万宏源）、宽基指数收盘（data/指数行情序列.xlsx） | 仅供参考，不构成投资建议。</p>
+</footer>
+
+<script src="data/trend_data.js"></script>
+<script src="data/quadrant_stats.js"></script>
+<script src="trend.js"></script>
+</body>
+</html>
