@@ -152,6 +152,7 @@ jobs:
           cp data/*.js data/*.json pages-artifact/data/
           cp -r "历史上的今天" pages-artifact/
           cp -r "几种做多方式比较" pages-artifact/
+          cp -r "价差查看" pages-artifact/
           cp -r "趋势模型" pages-artifact/
 
       - name: 上传 Pages 产物
@@ -223,6 +224,7 @@ jobs:
           cp data/*.js data/*.json pages-artifact/data/
           cp -r "历史上的今天" pages-artifact/
           cp -r "几种做多方式比较" pages-artifact/
+          cp -r "价差查看" pages-artifact/
           cp -r "趋势模型" pages-artifact/
 
       - name: 上传 Pages 产物
