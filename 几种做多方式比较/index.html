@@ -136,6 +136,30 @@
   .bt-cell { display: flex; flex-direction: column; line-height: 1.35; }
   .bt-cell span { font-size: 0.66rem; color: #999; }
   .src-line { font-size: 0.76rem; color: #9aa3b2; margin-top: 10px; line-height: 1.7; }
+  /* 长期推荐策略 置顶卡片 */
+  .reco-card {
+    background: linear-gradient(180deg, #eef1fb 0%, #ffffff 62%);
+    border: 1px solid #c5cae9; border-left: 4px solid #3949ab; border-radius: 14px;
+    padding: 16px 20px 12px; margin: 6px 0 14px;
+    box-shadow: 0 4px 18px rgba(57,73,171,0.10);
+  }
+  .reco-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .reco-tag {
+    background: #3949ab; color: #fff; font-size: 0.72rem; font-weight: 700;
+    padding: 3px 10px; border-radius: 999px; letter-spacing: 0.04em;
+  }
+  .reco-title { font-size: 1.03rem; font-weight: 700; color: #1a237e; }
+  .reco-sub { font-size: 0.8rem; color: #555; line-height: 1.75; margin: 7px 0 12px; }
+  .reco-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(390px, 1fr)); gap: 14px; }
+  .reco-box { background: #fff; border: 1px solid #e3e8f6; border-radius: 10px; padding: 11px 14px 8px; }
+  .reco-box h4 { font-size: 0.82rem; color: #1a237e; margin: 6px 0 5px; }
+  .reco-box h4:first-child { margin-top: 2px; }
+  .reco-table { font-size: 0.78rem; }
+  .reco-table th, .reco-table td { padding: 5px 8px; white-space: normal; }
+  .reco-note { font-size: 0.78rem; color: #555; line-height: 1.75; }
+  .reco-list { margin: 2px 0 6px 18px; padding: 0; }
+  .reco-list li { font-size: 0.78rem; color: #555; line-height: 1.75; }
+  .reco-src { font-size: 0.72rem; color: #9aa3b2; margin-top: 10px; line-height: 1.65; }
 </style>
 </head>
 <body>
@@ -163,6 +187,58 @@
     <h2>几种做多方式比较：股指期货 / 买入认购 / 卖出认沽</h2>
     <p>假设判断中证1000处于相对低位，持有至所选到期日；在<span id="dynCounts">—</span>下，比较三种做多方式的收益、盈亏平衡与爆仓风险</p>
   </div>
+
+  <section class="reco-card" id="reco">
+    <div class="reco-head">
+      <span class="reco-tag">长期推荐策略</span>
+      <span class="reco-title">做多近月 IM 股指期货 + 买入季月平值 MO 认沽（每条腿各 1× 名义，季内不动、季度换仓）</span>
+    </div>
+    <div class="reco-sub">
+      回测（2022-07 ~ 2026-11，52 个月度周期）：1× 年化 <b>8.00%</b>、最大回撤 <b>-16.78%</b>（单独期货 4.57% / -32.65%）；2× 年化 11.93%、回撤 -34.40%。
+      收益来自两块：近月 IM 贴水收敛 + 认沽切断左尾；每年约 16 次操作（期货每月换月、期权每季换仓）。详见下方「组合进阶：期货近月滚动 + 期权远月滚动」。
+    </div>
+    <div class="reco-grid">
+      <div class="reco-box">
+        <h4>① 假设今天开始买入：应买入标的（本金 300 万，基准 2026-12-24）</h4>
+        <table class="cmp-table reco-table">
+          <thead><tr><th>腿</th><th>标的</th><th>数量</th><th>价格</th><th>到期日</th></tr></thead>
+          <tbody>
+            <tr><td>期货</td><td><b>买入 IM2701</b></td><td>2 手</td><td>5988.2（12-24 09:51 实时）</td><td>2027-01-15</td></tr>
+            <tr><td>期权</td><td><b>买入 MO2703-P-5900</b></td><td>4 手</td><td>345.8（12-23 结算；12-24 估算约 328）</td><td>2027-03-19</td></tr>
+          </tbody>
+        </table>
+        <div class="reco-note">
+          每条腿名义约 240 万（<b>1.00×</b>），以 240 万作策略规模、余 60 万留作保证金备用。占用资金约 42.6 万（期货保证金 28.7 万 + 权利金 13.8 万），其余现金。
+          <b>若 300 万全额投入</b>：3 手 IM2701 + 6 手 MO2703-P-5900（各 1.20×）。<br>
+          行权价：取最接近 IM2703 价格（5883.8）的 100 点整数倍 = 5900；若 MO2703-P-5900 盘口价差大，可换更活跃的 MO2703-P-6000（12-23 结算 397.2）。
+        </div>
+        <h4>② 按既定策略当前应持仓</h4>
+        <div class="reco-note">
+          与①相同（此前未建仓）：<b>2 手 IM2701 + 4 手 MO2703-P-5900</b>（或 300 万全额：3 手 + 6 手）。
+          若严格按策略日历在 2026-12-18（季月到期日）已完成换仓，则期权腿应为当时买入的 MO2703 平值认沽（行权价按 12-18 当日 IM2703 价格取整）；今天新建仓用①即可。
+        </div>
+      </div>
+      <div class="reco-box">
+        <h4>③ 何时调仓</h4>
+        <ul class="reco-list">
+          <li><b>期货腿：每月第三个周五</b>换月（遇节假日按中金所公告顺延）→ <b>下次 2027-01-15</b>（IM2701 → IM2702）</li>
+          <li><b>期权腿：只在 3 / 6 / 9 / 12 月第三个周五</b>换仓 → <b>下次 2027-03-19</b>（MO2703 到期结算 → 买 MO2706 平值认沽）</li>
+          <li>后续日历：2027-02-19（期货）、2027-03-19（期货+期权）、2027-06-18、2027-09-17、2027-12-17</li>
+        </ul>
+        <h4>④ 如何调仓</h4>
+        <ol class="reco-list">
+          <li>到期日 <b>14:00 前</b>挂<b>限价单</b>；期货到期按结算价自动现金了结后，同日开下月 IM</li>
+          <li>手数：期货 = round(目标名义 ÷ (期货价×200))；期权 = round(目标名义 ÷ (指数×100))，目标名义 = 1× 当前净值</li>
+          <li>期权到期自动现金结算（无需行权），随后买入<b>下一季月平值认沽</b>（K = 最接近该季月 IM 期货价的 100 点整数倍）</li>
+          <li><b>季度内不动期权</b>（变虚值/归零也不提前平）；每季度按最新净值重算两腿名义，保持 1×；不重算会让杠杆随净值漂移</li>
+        </ol>
+      </div>
+    </div>
+    <div class="reco-src">
+      价格基准：IM 期货与指数为新浪 2026-12-24 09:51 实时行情，MO 期权为中金所 2026-12-23 结算价；实盘下单前以实时价重算行权价（最接近 IM2703 实时价的 100 点整数倍）。
+      完整执行手册、分阶段表现与局限见 分析过程和结论.md；该持仓清单为快照，调仓后需人工更新本卡片。
+    </div>
+  </section>
 
   <div class="note-box">
     <b>统一口径：</b>杠杆率 = 名义敞口 ÷ 自有资金（0.5倍 = 半仓名义，1倍 = 名义与本金等额，3倍 = 三倍名义）。
@@ -270,14 +346,15 @@
   </section>
 
   <section class="chart-card" style="margin-top:18px;" id="iv-history">
-    <h3>中证1000 隐含波动率历史（日频，<span id="ivhRange"></span>）</h3>
+    <h3>中证1000 隐含波动率历史：认购 / 认沽分开（日频，<span id="ivhRange"></span>）</h3>
     <div class="bt-bench" id="ivhInfo"></div>
-    <div id="ivHistChart" style="height:430px;"></div>
+    <div id="ivHistChart" style="height:460px;"></div>
     <div class="src-line">
-      数据：中金所 MO 股指期权每日结算价 → Black-76 反算（脚本 隐含波动率/fetch_iv.py，由 GitHub Actions 每日自动更新），
-      源文件 <a href="../data/iv_data.js">data/iv_data.js</a>。中证1000 期权 2022-07-22 上市，IV 最早只能回溯到该日（共 <b id="ivhCount"></b> 个交易日）；
-      <b>IV30</b> 为按近月与次月方差插值到 30 天的恒定到期口径（类 VIX），<b>近月 ATM IV</b> 受剩余期限影响会抖动更大。
-      下方滑块可拖动/滚轮缩放，点击图表右上角可还原。
+      数据：中金所 MO 股指期权每日结算价（脚本 隐含波动率/fetch_iv.py，由 GitHub Actions 每日自动更新），源文件 <a href="../data/iv_data.js">data/iv_data.js</a>。
+      <b>左轴</b>：以 IM 期货价为远期，<b>认购</b>只取虚值一侧（K≥F）、<b>认沽</b>只取虚值一侧（K≤F）分别反算 IV 并插值到远期，再按近月与次月方差插值到 30 天得到各自的 IV30；
+      两者之差（认沽 − 认购）即偏斜，认沽更贵代表避险需求强。<b>右轴</b>：中证1000 指数收盘（000852.SH）。
+      中证1000 期权 2022-07-22 上市，最早只能回溯到该日（共 <b id="ivhCount"></b> 个交易日）；横虚线（认沽最新 / 80分位 / 中位数 / 20分位）以<b>认沽 IV30</b> 为基准（对应长期推荐策略中的保险腿）。
+      下方滑块可拖动/滚轮缩放（左右两轴同步缩放），点击图表右上角可还原。
     </div>
   </section>
 
@@ -1107,36 +1184,46 @@
       `上涨阶段比逐月方案少付保费（2024-09~12 指数 +40.5%，组合 +35.5% vs 逐月 +26.7%）。`;
   }
 
-  // ---------- 中证1000 IV 历史折线 ----------
+  // ---------- 中证1000 IV 历史折线（认购 / 认沽分开 + 指数右轴） ----------
   const IVD = window.IV_DATA;
 
   function renderIvHistory() {
     if (!IVD) return;
-    const dates = IVD.dates, iv = IVD.iv, iv30 = IVD.iv30;
+    const dates = IVD.dates;
+    const iv30 = IVD.iv30;
+    const c30 = (IVD.iv30_call && IVD.iv30_call.length) ? IVD.iv30_call : iv30;
+    const p30 = (IVD.iv30_put && IVD.iv30_put.length) ? IVD.iv30_put : iv30;
+    const idx = IVD.index || [];
     document.getElementById('ivhCount').textContent = IVD.count;
     document.getElementById('ivhRange').textContent = dates[0] + ' ~ ' + dates[dates.length - 1];
 
-    const sorted = iv30.slice().sort((a, b) => a - b);
-    const qtl = p => sorted[Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * p)))];
-    const mean = iv30.reduce((a, b) => a + b, 0) / iv30.length;
-    const cur = iv30[iv30.length - 1];
-    const rank = iv30.filter(v => v <= cur).length / iv30.length * 100;
+    const ps = p30.slice().sort((a, b) => a - b);
+    const qtl = p => ps[Math.min(ps.length - 1, Math.max(0, Math.round((ps.length - 1) * p)))];
+    const meanOf = a => a.reduce((x, y) => x + y, 0) / a.length;
+    const rankOf = (a, v) => a.filter(x => x <= v).length / a.length * 100;
+    const last = dates.length - 1;
+    const lastC = c30[last], lastP = p30[last];
+    const lastIdx = idx.length ? idx[last] : null;
+    const pMean = meanOf(p30);
     let hi = 0, lo = 0;
-    iv30.forEach((v, i) => {
-      if (v > iv30[hi]) hi = i;
-      if (v < iv30[lo]) lo = i;
+    p30.forEach((v, i) => {
+      if (v > p30[hi]) hi = i;
+      if (v < p30[lo]) lo = i;
     });
     document.getElementById('ivhInfo').innerHTML =
-      `当前 IV30 <b class="${cur > mean ? 'pos-txt' : 'neg-txt'}">${cur.toFixed(2)}%</b>` +
-      `（${IVD.dates[IVD.dates.length - 1]}，历史 <b>${rank.toFixed(1)}</b> 分位）；` +
-      `区间均值 ${mean.toFixed(1)}%、中位数 ${qtl(0.5).toFixed(1)}%、` +
-      `25~75 分位 ${qtl(0.25).toFixed(1)}%~${qtl(0.75).toFixed(1)}%；` +
-      `最高 ${iv30[hi].toFixed(1)}%（${dates[hi]}）、最低 ${iv30[lo].toFixed(1)}%（${dates[lo]}）。`;
+      `当前（${dates[last]}）认沽 IV30 <b class="${lastP > pMean ? 'pos-txt' : 'neg-txt'}">${lastP.toFixed(2)}%</b>` +
+      `（历史 <b>${rankOf(p30, lastP).toFixed(1)}</b> 分位）、认购 IV30 <b>${lastC.toFixed(2)}%</b>` +
+      `（历史 <b>${rankOf(c30, lastC).toFixed(1)}</b> 分位）；` +
+      `偏斜（认沽 − 认购）<b>${(lastP - lastC).toFixed(2)}</b> 个百分点${lastP < lastC ? '，认购更贵' : '，认沽更贵'}` +
+      (lastIdx != null ? `；中证1000 收盘 <b>${Math.round(lastIdx)}</b> 点` : '') + `。<br>` +
+      `认沽 IV30 区间：均值 ${pMean.toFixed(1)}%、中位 ${qtl(0.5).toFixed(1)}%、` +
+      `25~75 分位 ${qtl(0.25).toFixed(1)}%~${qtl(0.75).toFixed(1)}%、` +
+      `最高 ${p30[hi].toFixed(1)}%（${dates[hi]}）、最低 ${p30[lo].toFixed(1)}%（${dates[lo]}）。`;
 
     const ch = echarts.init(document.getElementById('ivHistChart'));
     ch.setOption({
       animationDuration: 240,
-      color: ['#3949ab', '#90a4ae'],
+      color: ['#3949ab', '#d81b60', '#607d8b'],
       legend: { top: 0, right: 8, itemWidth: 18, itemHeight: 3, textStyle: { fontSize: 11, color: '#555' } },
       tooltip: {
         trigger: 'axis', backgroundColor: 'rgba(255,255,255,0.98)', borderColor: '#dfe5f0',
@@ -1144,27 +1231,37 @@
         formatter: function (ps) {
           let out = '<div style="font-weight:600;margin-bottom:4px;">' + ps[0].axisValue + '</div>';
           ps.forEach(p => {
+            if (p.value == null) return;
+            const isIdx = p.seriesIndex === 2;
             out += '<div style="display:flex;justify-content:space-between;gap:16px;line-height:1.65;">' +
-              p.marker + p.seriesName + '<b>' + Number(p.value).toFixed(2) + '%</b></div>';
+              p.marker + p.seriesName + '<b>' +
+              (isIdx ? Math.round(Number(p.value)) + ' 点' : Number(p.value).toFixed(2) + '%') + '</b></div>';
           });
           return out;
         }
       },
-      grid: { left: 52, right: 18, top: 34, bottom: 78 },
+      grid: { left: 52, right: 60, top: 34, bottom: 78 },
       xAxis: {
         type: 'category', data: dates, boundaryGap: false,
         axisLine: { lineStyle: { color: '#dde3ee' } },
         axisLabel: { hideOverlap: true, color: '#666', fontSize: 9 }
       },
-      yAxis: {
-        type: 'value', scale: true, name: '年化 %', nameTextStyle: { color: '#999', fontSize: 10 },
-        axisLabel: { color: '#666', fontSize: 9, formatter: '{value}%' },
-        splitLine: { lineStyle: { color: '#f2f5fa' } }
-      },
+      yAxis: [
+        {
+          type: 'value', scale: true, name: 'IV（年化 %）', nameTextStyle: { color: '#999', fontSize: 10 },
+          axisLabel: { color: '#666', fontSize: 9, formatter: '{value}%' },
+          splitLine: { lineStyle: { color: '#f2f5fa' } }
+        },
+        {
+          type: 'value', scale: true, position: 'right', name: '中证1000', nameTextStyle: { color: '#999', fontSize: 10 },
+          axisLabel: { color: '#666', fontSize: 9, formatter: v => Math.round(v) },
+          splitLine: { show: false }
+        }
+      ],
       dataZoom: [
         { type: 'inside', throttle: 60 },
         {
-          type: 'slider', height: 24, bottom: 14, left: 52, right: 18,
+          type: 'slider', height: 24, bottom: 14, left: 52, right: 60,
           borderColor: '#e3e8f2', fillerColor: 'rgba(57,73,171,0.10)',
           handleStyle: { color: '#3949ab' }, moveHandleSize: 5,
           dataBackground: { lineStyle: { color: '#c5cae9' }, areaStyle: { color: '#e8eaf6' } },
@@ -1174,36 +1271,41 @@
       ],
       series: [
         {
-          name: 'IV30（30天恒定到期）', type: 'line', symbol: 'none', smooth: false,
+          name: '认购 IV30（左轴）', type: 'line', symbol: 'none', smooth: false,
           lineStyle: { width: 1.6, color: '#3949ab' },
           itemStyle: { color: '#3949ab' },
           areaStyle: {
             color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: 'rgba(57,73,171,0.22)' },
+              { offset: 0, color: 'rgba(57,73,171,0.20)' },
               { offset: 1, color: 'rgba(57,73,171,0.02)' }
             ])
           },
           markLine: {
             silent: true, symbol: 'none',
-            label: { fontSize: 9, color: '#888', formatter: '{b} {c}%',
+            label: { fontSize: 9, color: '#d81b60', formatter: '{b} {c}%',
                      position: 'insideEndTop', distance: 2 },
-            lineStyle: { type: 'dashed', width: 1 },
+            lineStyle: { type: 'dashed', width: 1, color: '#d81b60' },
             data: [
-              { yAxis: cur, name: '最新', lineStyle: { color: '#c62828', width: 1.2 },
-                label: { color: '#c62828', fontWeight: 'bold' } },
-              { yAxis: qtl(0.8), name: '80分位', lineStyle: { color: '#ef6c00' } },
-              { yAxis: qtl(0.5), name: '中位数', lineStyle: { color: '#9aa3b2' } },
-              { yAxis: qtl(0.2), name: '20分位', lineStyle: { color: '#2e7d32' },
-                label: { color: '#2e7d32' } }
+              { yAxis: lastP, name: '认沽最新', lineStyle: { color: '#d81b60', width: 1.6 },
+                label: { color: '#d81b60', fontWeight: 'bold' } },
+              { yAxis: qtl(0.8), name: '认沽80分位', lineStyle: { color: '#d81b60' } },
+              { yAxis: qtl(0.5), name: '认沽中位数', lineStyle: { color: '#d81b60' } },
+              { yAxis: qtl(0.2), name: '认沽20分位', lineStyle: { color: '#d81b60' } }
             ]
           },
-          data: iv30
+          data: c30
         },
         {
-          name: '近月 ATM IV', type: 'line', symbol: 'none',
-          lineStyle: { width: 1, color: 'rgba(144,164,174,0.85)' },
-          itemStyle: { color: '#90a4ae' },
-          data: iv
+          name: '认沽 IV30（左轴）', type: 'line', symbol: 'none', smooth: false,
+          lineStyle: { width: 1.4, color: '#d81b60' },
+          itemStyle: { color: '#d81b60' },
+          data: p30
+        },
+        {
+          name: '中证1000（右轴）', type: 'line', yAxisIndex: 1, symbol: 'none', smooth: false,
+          lineStyle: { width: 1.1, color: '#607d8b' },
+          itemStyle: { color: '#607d8b' },
+          data: idx
         }
       ]
     });

@@ -187,6 +187,7 @@ def _compute_day(d, df, futures_last, latest_date):
         opts.setdefault(ym, []).append((int(mt.group(4)), mt.group(3) == "C", float(settle)))
 
     curve, front = [], None
+    ccurve, pcurve, c_front, p_front = [], [], None, None   # 认购 / 认沽 单边曲线
     for (y, m), rows in sorted(opts.items()):
         # 到期日：已到期合约用期货最后出现日（含节假日顺延），未到期用第三个星期五
         month_end = date(y + (m == 12), 1 if m == 12 else m + 1, 1) - timedelta(days=1)
@@ -205,16 +206,19 @@ def _compute_day(d, df, futures_last, latest_date):
             continue
 
         points = {}
+        cpts, ppts = {}, {}
         for K, is_call, px in rows:
             if not (0.85 * F <= K <= 1.15 * F) or px < 1.0:
                 continue
+            iv = implied_vol(F, K, T, RATE, px, is_call)
+            if iv is None or not (0.01 < iv < 2.5):
+                continue
+            (cpts if is_call else ppts).setdefault(K, []).append(iv)
             if is_call and K < F:
                 continue
             if (not is_call) and K > F:
                 continue
-            iv = implied_vol(F, K, T, RATE, px, is_call)
-            if iv is not None and 0.01 < iv < 2.5:
-                points.setdefault(K, []).append(iv)
+            points.setdefault(K, []).append(iv)
 
         # 近 ATM 无有效报价时放宽至全部行权价
         if len(points) < 2:
@@ -232,16 +236,53 @@ def _compute_day(d, df, futures_last, latest_date):
         if front is None:
             front = (atm, dte, F, exp)
 
+        catm = _atm_iv(cpts, F)
+        if catm is not None:
+            ccurve.append((T, catm))
+            if c_front is None:
+                c_front = (catm,)
+        patm = _atm_iv(ppts, F)
+        if patm is not None:
+            pcurve.append((T, patm))
+            if p_front is None:
+                p_front = (patm,)
+
     if front is None:
         return None
+
+    def _pct(x):
+        return None if x is None else round(x * 100, 2)
+
+    c_near = c_front[0] if c_front else None
+    p_near = p_front[0] if p_front else None
     return {
         "date": d.isoformat(),
         "iv": round(front[0] * 100, 2),
         "iv30": round((_iv30(curve) or front[0]) * 100, 2),
+        "iv_call": _pct(c_near),
+        "iv30_call": _pct((_iv30(ccurve) or c_near) if c_near is not None else None),
+        "iv_put": _pct(p_near),
+        "iv30_put": _pct((_iv30(pcurve) or p_near) if p_near is not None else None),
         "dte": front[1],
         "fwd": round(front[2], 2),
         "expiry": front[3].isoformat(),
     }
+
+
+def _index_close():
+    """中证1000 指数（000852.SH）日收盘，按日期字符串索引；读取失败返回 {}。"""
+    p = os.path.join(ROOT, "data", "指数行情序列.xlsx")
+    try:
+        df = pd.read_excel(p, sheet_name="000852.SH")
+        col = "CLOSE" if "CLOSE" in df.columns else df.columns[-1]
+        out = {}
+        for d, v in zip(df.iloc[:, 0], df[col]):
+            if pd.notna(v):
+                out[str(pd.Timestamp(d).date())] = round(float(v), 2)
+        return out
+    except Exception as e:
+        print("  [warn] 中证1000 指数收盘读取失败，右轴将缺失:", e)
+        return {}
 
 
 def _months(start, end):
@@ -320,6 +361,14 @@ def main():
     merged["date"] = merged["date"].astype(str)
     merged.to_csv(CACHE, index=False, encoding="utf-8")
 
+    def _col(name):
+        if name not in merged.columns:
+            return []
+        return [None if pd.isna(v) else float(v) for v in merged[name]]
+
+    idx_close = _index_close()
+    index_arr = [idx_close.get(str(d)) for d in merged["date"].tolist()]
+
     latest = merged.iloc[-1].to_dict()
     payload = {
         "updated": datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M"),
@@ -330,6 +379,11 @@ def main():
         "dates": merged["date"].tolist(),
         "iv": merged["iv"].tolist(),
         "iv30": merged["iv30"].tolist(),
+        "iv_call": _col("iv_call"),
+        "iv30_call": _col("iv30_call"),
+        "iv_put": _col("iv_put"),
+        "iv30_put": _col("iv30_put"),
+        "index": index_arr,
         "dte": merged["dte"].astype(int).tolist(),
         "fwd": merged["fwd"].tolist(),
         "expiry": merged["expiry"].tolist(),
